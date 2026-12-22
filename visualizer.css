@@ -1,0 +1,517 @@
+/* Step-by-step program visualizer (visualizer.js). The layout has one column
+   on phones and two (code | state) from 720px of available width. */
+.program-visualizer {
+  margin: -0.5rem 0 1.25rem;
+}
+
+.viz-open {
+  min-height: 44px;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid #1d3557;
+  border-radius: 0.4rem;
+  background: #fff;
+  color: #1d3557;
+}
+
+.viz-open:hover {
+  background: #eef3f8;
+}
+
+.viz {
+  --viz-ink: #1d3557;
+  --viz-line: #8fa1b5;
+  --viz-accent: #d9660a;
+  --viz-soft: #fdebd9;
+  --viz-mono: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  display: grid;
+  grid-template: "code" auto "state" auto "output" auto "controls" auto / minmax(0, 1fr);
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+  padding: 0.6rem;
+  border: 1px solid #ced6df;
+  border-radius: 0.5rem;
+  background: #fff;
+  color: var(--viz-ink);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.viz[hidden] {
+  display: none;
+}
+
+.viz:focus {
+  outline: none;
+}
+
+.viz-wide {
+  grid-template: "program state" auto "controls controls" auto / minmax(0, 2fr) minmax(0, 3fr);
+  gap: 0.8rem 1.2rem;
+  padding: 1rem;
+}
+
+/* On phones the state goes between the code and the output, so this wrapper
+   only counts on wide screens. */
+.viz-program {
+  display: contents;
+}
+
+.viz-wide .viz-program {
+  display: flex;
+  grid-area: program;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+/* Code */
+.viz-code {
+  position: relative;
+  grid-area: code;
+  max-height: 32vh;
+  overflow: auto;
+  border: 1px solid #dee2e6;
+  border-radius: 0.3rem;
+  background: #f8f9fa;
+  font-family: var(--viz-mono);
+  font-size: 0.8125rem;
+}
+
+.viz-wide .viz-code {
+  max-height: 60vh;
+}
+
+.viz-line {
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  border-left: 4px solid transparent;
+  line-height: 1.6;
+}
+
+.viz-number {
+  flex: none;
+  width: 2.2em;
+  padding-right: 0.6em;
+  color: #6c757d;
+  text-align: right;
+  user-select: none;
+}
+
+.viz-text {
+  position: relative;
+  padding-right: 1em;
+  white-space: pre;
+}
+
+.viz-done {
+  background: #e6ebf1;
+}
+
+.viz-next {
+  border-left-color: var(--viz-accent);
+  background: var(--viz-soft);
+}
+
+.viz-focus {
+  position: absolute;
+  inset: 1px auto 1px 0;
+  border: 2px solid var(--viz-accent);
+  border-radius: 3px;
+}
+
+/* State */
+.viz-state {
+  position: relative;
+  grid-area: state;
+  min-height: 80px;
+}
+
+.viz-frame,
+.viz-object {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 1px solid var(--viz-line);
+  border-radius: 0.35rem;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+
+.viz-moving .viz-frame,
+.viz-moving .viz-object {
+  transition: transform 0.25s ease;
+}
+
+.viz-moving .viz-new {
+  animation: viz-appear 0.3s ease;
+  transition: none;
+}
+
+@keyframes viz-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.viz-title,
+.viz-type {
+  padding: 0.1rem 0.45rem;
+  font-size: 0.75rem;
+}
+
+.viz-title {
+  border-bottom: 1px solid #dee2e6;
+  background: #eef1f5;
+  font-weight: 600;
+}
+
+.viz-current {
+  border-color: var(--viz-ink);
+  box-shadow: 0 0 0 1px var(--viz-ink);
+}
+
+.viz-current .viz-title {
+  background: var(--viz-ink);
+  color: #fff;
+}
+
+.viz-suspended {
+  border-style: dashed;
+}
+
+.viz-row {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 1.6rem;
+  padding: 0 0.4rem;
+}
+
+.viz-key {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--viz-mono);
+  font-size: 0.8125rem;
+}
+
+.viz-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--viz-line);
+}
+
+.viz-name .viz-key {
+  font-weight: 600;
+}
+
+.viz-value .viz-key,
+.viz-link .viz-key,
+.viz-pair .viz-key {
+  color: #56657a;
+  font-size: 0.75rem;
+}
+
+.viz-link .viz-key,
+.viz-result .viz-key,
+.viz-failed .viz-key {
+  font-family: inherit;
+}
+
+.viz-value {
+  border-top: 1px dashed #ced6df;
+}
+
+.viz-item .viz-key {
+  color: #56657a;
+}
+
+.viz-changed {
+  background: var(--viz-soft);
+}
+
+.viz-changed .viz-dot {
+  background: var(--viz-accent);
+}
+
+.viz-marked {
+  box-shadow: inset 3px 0 0 var(--viz-accent);
+}
+
+.viz-marked .viz-key::before {
+  content: "▸ ";
+  color: var(--viz-accent);
+}
+
+.viz-type {
+  color: #56657a;
+}
+
+.viz-object {
+  border-color: #5c7690;
+  background: #f4f8fc;
+}
+
+.viz-modified {
+  border-color: var(--viz-accent);
+  box-shadow: 0 0 0 1px var(--viz-accent);
+}
+
+.viz-content {
+  padding: 0 0.45rem 0.25rem;
+  font-family: var(--viz-mono);
+  font-size: 0.875rem;
+  white-space: pre-wrap;
+}
+
+.viz-content mark {
+  padding: 0 1px;
+  background: var(--viz-accent);
+  color: #fff;
+}
+
+.viz-empty {
+  padding: 0.1rem 0.45rem 0.25rem;
+  color: #6c757d;
+  font-size: 0.75rem;
+}
+
+.viz-more {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--viz-ink);
+  font-size: 0.8125rem;
+  text-decoration: underline;
+}
+
+.viz-wires {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.viz-front {
+  z-index: 1;
+}
+
+.viz-wire {
+  fill: none;
+  stroke: var(--viz-ink);
+  stroke-width: 1.5;
+}
+
+.viz-moving .viz-wire {
+  transition: d 0.25s ease;
+}
+
+.viz-wire.viz-quiet {
+  stroke: var(--viz-line);
+}
+
+.viz-wire.viz-changed {
+  stroke: var(--viz-accent);
+  stroke-width: 2.2;
+}
+
+.viz-pair {
+  gap: 0.2rem;
+}
+
+.viz-pair .viz-key {
+  text-align: right;
+}
+
+.viz-pair-header {
+  min-height: 1.1rem;
+}
+
+.viz:not(.viz-wide) .viz-key {
+  font-size: 0.75rem;
+}
+
+.viz:not(.viz-wide) .viz-title {
+  font-size: 0.6875rem;
+}
+
+.viz .viz-pair-header .viz-key {
+  font-family: inherit;
+  font-size: 0.6875rem;
+}
+
+.viz:not(.viz-wide) .viz-content {
+  font-size: 0.8125rem;
+}
+
+/* Output */
+.viz-output {
+  grid-area: output;
+}
+
+.viz-label {
+  color: #56657a;
+  font-size: 0.75rem;
+}
+
+.viz-screen {
+  max-height: 9.5em;
+  min-height: 3.2em;
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  overflow: auto;
+  border: 1px solid #dee2e6;
+  border-radius: 0.3rem;
+  background: #f8f9fa;
+  font-size: 0.8125rem;
+  white-space: pre-wrap;
+}
+
+.viz-screen .terminal-input {
+  background-color: #fff3bf;
+}
+
+.viz-wide .viz-screen {
+  max-height: 14em;
+}
+
+/* Controls stay within reach of the thumb while the state scrolls. */
+.viz-controls {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  grid-area: controls;
+  margin: 0 -0.6rem -0.6rem;
+  padding: 0.5rem 0.6rem;
+  border-top: 1px solid #dee2e6;
+  border-radius: 0 0 0.5rem 0.5rem;
+  background: #fff;
+}
+
+.viz-wide .viz-controls {
+  margin: 0 -1rem -1rem;
+  padding: 0.6rem 1rem;
+}
+
+.viz-caption {
+  min-height: 7.6em;
+  font-size: 0.9375rem;
+}
+
+.viz-wide .viz-caption {
+  min-height: 3.6em;
+}
+
+.viz-caption p {
+  margin: 0;
+  padding-left: 0.6em;
+  border-left: 4px solid #cbd5e1;
+}
+
+/* Same colour as the line about to run. */
+.viz-caption .viz-will {
+  margin-top: 0.4em;
+  border-left-color: #d95f02;
+}
+
+.viz-caption code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.viz-count {
+  color: #56657a;
+  font-size: 0.75rem;
+}
+
+.viz-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.viz-button {
+  flex: none;
+  min-width: 44px;
+  height: 44px;
+  border: 1px solid #ced6df;
+  border-radius: 0.4rem;
+  background: #fff;
+  color: var(--viz-ink);
+}
+
+.viz-button:disabled {
+  opacity: 0.4;
+}
+
+.viz-main:not(:disabled) {
+  border-color: var(--viz-ink);
+  background: var(--viz-ink);
+  color: #fff;
+}
+
+.viz-slider {
+  flex: 1;
+  min-width: 40px;
+  height: 44px;
+  accent-color: var(--viz-ink);
+}
+
+/* Full screen */
+.viz-locked {
+  overflow: hidden;
+}
+
+.viz-full {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  align-content: start;
+  grid-template-rows: auto auto 1fr auto;
+  margin: 0;
+  overflow: auto;
+  border: 0;
+  border-radius: 0;
+}
+
+.viz-full,
+.viz-full.viz-wide {
+  padding-bottom: 0;
+}
+
+.viz-full .viz-controls {
+  margin-bottom: 0;
+}
+
+/* A phone lying on its side has little height to spare. */
+@media (max-height: 480px) {
+  .viz .viz-caption {
+    min-height: 1.5em;
+  }
+
+  .viz .viz-code {
+    max-height: 60vh;
+  }
+
+  .viz .viz-count {
+    display: none;
+  }
+}
+
+.viz-full.viz-wide {
+  grid-template-rows: 1fr auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .viz-moving .viz-frame,
+  .viz-moving .viz-object,
+  .viz-moving .viz-wire,
+  .viz-moving .viz-new {
+    animation: none;
+    transition: none;
+  }
+}
