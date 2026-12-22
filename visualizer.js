@@ -65,7 +65,11 @@
       root.setAttribute("aria-label", `Execução passo a passo de ${this.recording.program}`);
 
       this.code = make("div", "viz-code");
-      this.lines = this.sourceLines().map((line, index) => {
+      const lines = this.sourceLines();
+      const { steps } = this.recording;
+      // The execution may end one line below the program, after its last block.
+      if ((steps[steps.length - 1].line || [0])[0] > lines.length) lines.push(make("span", "viz-text viz-end", "fim do programa"));
+      this.lines = lines.map((line, index) => {
         const row = make("div", "viz-line");
         row.dataset.line = index + 1;
         row.append(make("span", "viz-number", String(index + 1)), line);
@@ -136,10 +140,12 @@
       this.host.append(root);
     }
 
-    // Reuses the highlighted lines of the code block above the button.
+    // Reuses the highlighted lines of the program, which is above the sample run.
     sourceLines() {
-      const block = this.host.previousElementSibling;
-      const colored = block ? [...block.querySelectorAll("pre code > span[id]")] : [];
+      let colored = [];
+      for (let block = this.host.previousElementSibling; block && !colored.length; block = block.previousElementSibling) {
+        colored = [...block.querySelectorAll("pre code > span[id]")];
+      }
       const plain = this.recording.source.split("\n");
       return plain.map((text, index) => {
         const line = make("span", "viz-text");
@@ -209,7 +215,10 @@
       parts[0].append(withCode(step.say));
       parts[1].append(withCode(step.will));
       this.caption.replaceChildren(...parts.filter((part) => part.textContent));
-      this.count.textContent = `Passo ${this.position + 1} de ${steps.length}`;
+      // The program counter: the line that is going to run, highlighted in the code.
+      const pointer = step.next ? `linha ${step.next[0]}` : this.position === steps.length - 1 ? "fim" : "";
+      this.count.textContent = `Passo ${this.position + 1} de ${steps.length}`
+        + (pointer && ` · Apontador de programa: ${pointer}`);
       this.slider.value = this.position + 1;
       this.slider.setAttribute("aria-valuetext", this.count.textContent);
       this.first.disabled = this.previous.disabled = this.position === 0;

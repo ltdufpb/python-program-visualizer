@@ -379,6 +379,12 @@
   max-height: 14em;
 }
 
+.viz-end {
+  color: #5b6b7d;
+  font-family: var(--bs-body-font-family, sans-serif);
+  font-style: italic;
+}
+
 .viz-picture {
   display: block;
   width: 100%;
