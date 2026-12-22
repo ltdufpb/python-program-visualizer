@@ -65,11 +65,7 @@
       root.setAttribute("aria-label", `Execução passo a passo de ${this.recording.program}`);
 
       this.code = make("div", "viz-code");
-      const lines = this.sourceLines();
-      const { steps } = this.recording;
-      // The execution may end one line below the program, after its last block.
-      if ((steps[steps.length - 1].line || [0])[0] > lines.length) lines.push(make("span", "viz-text viz-end", "fim do programa"));
-      this.lines = lines.map((line, index) => {
+      this.lines = this.sourceLines().map((line, index) => {
         const row = make("div", "viz-line");
         row.dataset.line = index + 1;
         row.append(make("span", "viz-number", String(index + 1)), line);
