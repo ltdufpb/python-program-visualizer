@@ -91,6 +91,12 @@
       output.append(make("div", "viz-label", "Saída do programa"));
       this.screen = make("pre", "viz-screen");
       output.append(this.screen);
+      if (this.recording.picture) {
+        this.picture = make("img", "viz-picture");
+        this.picture.src = this.recording.picture;
+        this.picture.alt = "Janela aberta pelo programa";
+        output.append(this.picture);
+      }
 
       this.caption = make("div", "viz-caption");
       this.caption.setAttribute("aria-live", "polite");
@@ -251,6 +257,11 @@
       parts.push(characters.slice(at, step.out).join(""));
       this.screen.replaceChildren(...parts);
       this.screen.scrollTop = this.screen.scrollHeight;
+      if (this.picture) {
+        const open = step === this.recording.steps[this.recording.steps.length - 1];
+        this.picture.hidden = !open;
+        this.screen.hidden = open;
+      }
     }
 
     // --- State: frames, objects and arrows

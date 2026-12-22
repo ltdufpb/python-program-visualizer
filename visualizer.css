@@ -379,6 +379,17 @@
   max-height: 14em;
 }
 
+.viz-picture {
+  display: block;
+  width: 100%;
+  max-width: 24rem;
+}
+
+.viz-screen[hidden],
+.viz-picture[hidden] {
+  display: none;
+}
+
 /* Controls stay within reach of the thumb while the state scrolls. */
 .viz-controls {
   position: sticky;
