@@ -514,16 +514,71 @@
       };
     }
 
+    // Usually a simple curve. When it would pass behind another object, such as a
+    // list between a name and one of its items, the arrow goes around it instead
+    // and arrives at a lower point of the target, away from the item's arrow.
+    route(from, source, target, lanes) {
+      const to = { x: target.spot.x - 1, y: target.spot.y + 13 };
+      const bend = Math.max(18, Math.min(60, Math.abs(to.x - from.x) / 2));
+      const curve = `M${from.x} ${from.y}C${from.x + bend} ${from.y} ${to.x - bend} ${to.y} ${to.x} ${to.y}`;
+      const start = source.spot.x + source.offsetWidth;
+      const between = [...this.objects.values()].filter((card) =>
+        card !== source && card !== target && card.spot.x > start && card.spot.x + card.offsetWidth < to.x);
+      const touches = (x, y, margin) => between.some(({ spot, offsetWidth, offsetHeight }) =>
+        x > spot.x - margin && x < spot.x + offsetWidth + margin && y > spot.y - margin && y < spot.y + offsetHeight + margin);
+      const blocked = Array.from({ length: 41 }, (_, index) => index / 40).some((t) => {
+        const near = 3 * (1 - t) * t;
+        const x = (1 - t) ** 3 * from.x + near * ((1 - t) * (from.x + bend) + t * (to.x - bend)) + t ** 3 * to.x;
+        const y = (1 - t) ** 2 * (1 + 2 * t) * from.y + t ** 2 * (3 - 2 * t) * to.y;
+        return touches(x, y, 2);
+      });
+      if (!blocked) return curve;
+
+      to.y = target.spot.y + target.offsetHeight - 13;
+      const inside = (y) => between.some((card) => y > card.spot.y - 3 && y < card.spot.y + card.offsetHeight + 3);
+      // Free heights: right above or right below each object in the way.
+      const free = between.flatMap(({ spot, offsetHeight }) => [spot.y - 4, spot.y + offsetHeight + 4]).filter((y) =>
+        y >= 0 && !inside(y));
+      const cost = (y) => Math.abs(from.y - y) + Math.abs(to.y - y);
+      const lane = free.reduce((best, y) => (cost(y) < cost(best) ? y : best));
+      const others = lanes.get(lane) || 0;
+      lanes.set(lane, others + 1);
+      const shift = Math.min(others, 3) * 4;
+      // Arrows on the same lane stay side by side, where there is room for it.
+      const y = [lane + shift, lane - shift].find((one) => one >= 0 && !inside(one)) ?? lane;
+      // Each arrow also has its own vertical stretch, as far as the space allows.
+      const order = ([...lanes.values()].reduce((sum, count) => sum + count, 0) - 1) % 4;
+      const room = to.x - Math.max(...between.map((card) => card.spot.x + card.offsetWidth));
+      const left = Math.min(...between.map((card) => card.spot.x)) - 10 - order * 4;
+      const right = to.x - 14 - order * Math.max(1, Math.min(4, (room - 18) / 3));
+      return this.rounded([[from.x, from.y], [left, from.y], [left, y], [right, y], [right, to.y], [to.x, to.y]]);
+    }
+
+    // Path through the points, with round corners. It always has the same
+    // commands, so that CSS can animate from one route to another.
+    rounded(points) {
+      let data = `M${points[0]}`;
+      for (let index = 1; index < points.length - 1; index++) {
+        const [before, corner, after] = points.slice(index - 1, index + 2);
+        const toward = (point) => {
+          const length = Math.hypot(point[0] - corner[0], point[1] - corner[1]) || 1;
+          const radius = Math.min(8, length / 2);
+          return corner.map((value, axis) => value + ((point[axis] - value) * radius) / length);
+        };
+        data += `L${toward(before)}Q${corner} ${toward(after)}`;
+      }
+      return `${data}L${points[points.length - 1]}`;
+    }
+
     drawWires(wires) {
       const wanted = new Set();
+      const lanes = new Map();
       for (const wire of wires) {
         const target = this.objects.get(wire.target);
         if (!target) continue;
         const from = this.dotAt(wire);
         if (wire.card.classList.contains("viz-frame")) from.x = wire.card.spot.x + wire.card.offsetWidth;
-        const to = { x: target.spot.x - 1, y: target.spot.y + 13 };
-        const bend = Math.max(18, Math.min(60, Math.abs(to.x - from.x) / 2));
-        const data = `M${from.x} ${from.y}C${from.x + bend} ${from.y} ${to.x - bend} ${to.y} ${to.x} ${to.y}`;
+        const data = this.route(from, wire.card, target, lanes);
         let path = this.arrows.get(wire.id);
         if (!path) {
           path = document.createElementNS(SVG, "path");
