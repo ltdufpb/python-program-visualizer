@@ -1,0 +1,7 @@
+# Where the example programs run while the visualizer records them.
+# The image is built again when this file changes.
+FROM docker.io/library/python:3.13-slim
+# A virtual screen and the windows of tkinter and turtle.
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends xvfb libtk8.6 && rm -rf /var/lib/apt/lists/*
+# Libraries used by examples.
+RUN pip install --no-cache-dir --root-user-action=ignore matplotlib==3.10.8 numpy==2.3.5 pillow==13.0.0

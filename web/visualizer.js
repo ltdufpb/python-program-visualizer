@@ -1,7 +1,8 @@
 /* Step-by-step program visualizer.
 
-   scripts/build-traces.py records each marked program; this file draws the
-   recording. Names are on the left and objects on the right, always joined by
+   recorder/trace-program.py records a program; this file draws the recording,
+   with ProgramVisualizer.show(host, recording). It needs only visualizer.css.
+   Names are on the left and objects on the right, always joined by
    arrows: numbers, texts and lists are all drawn the same way, as objects.
 
    A recording has `steps` and `objects` (each distinct object state is stored
@@ -10,10 +11,12 @@
    each one with caller (key of the frame it goes back to when it ends),
    heap (object number -> index in `objects`), marks (item a loop is at), out
    (how much of the output exists), pictures (indexes in the `pictures` of the
-   recording: open windows and saved files). See trace-program.py. */
+   recording: open windows and saved files). README.md describes it all. */
 (function () {
   "use strict";
 
+  // The format of the recordings this file can draw (see trace-program.py).
+  const FORMAT = 1;
   const TYPES = { function: "função", class: "classe", module: "módulo", NoneType: "None" };
   const FRAMES_SHOWN = 4;
   const GUTTER = 20;
@@ -22,6 +25,16 @@
   // A range with more numbers than this is shortened.
   const RANGE_SHOWN = 12;
   const SVG = "http://www.w3.org/2000/svg";
+
+  // From Bootstrap Icons (MIT, see LICENSE).
+  const ICONS = {
+    "skip-start-fill": "M4 4Q4 3.79 4.13 3.65Q4.27 3.52 4.48 3.52Q4.69 3.52 4.85 3.65Q5.01 3.79 5.01 4V7.25L11.25 3.63Q11.68 3.36 12.08 3.6Q12.48 3.84 12.48 4.32V11.68Q12.48 12.16 12.08 12.4Q11.68 12.64 11.25 12.37L5.01 8.75V12Q5.01 12.21 4.85 12.35Q4.69 12.48 4.48 12.48Q4.27 12.48 4.13 12.35Q4 12.21 4 12Z",
+    "caret-left-fill": "M3.84 8.75 9.33 13.55Q9.65 13.81 10.05 13.79Q10.45 13.76 10.72 13.49Q10.99 13.23 10.99 12.8V3.2Q10.99 2.93 10.83 2.67Q10.67 2.4 10.4 2.29Q10.13 2.19 9.84 2.21Q9.55 2.24 9.33 2.45L3.84 7.25Q3.52 7.52 3.52 8Q3.52 8.48 3.84 8.75Z",
+    "caret-right-fill": "M12.16 8.75 6.67 13.55Q6.35 13.81 5.95 13.79Q5.55 13.76 5.28 13.49Q5.01 13.23 5.01 12.8V3.2Q5.01 2.93 5.17 2.67Q5.33 2.4 5.6 2.29Q5.87 2.19 6.16 2.21Q6.45 2.24 6.67 2.45L12.16 7.25Q12.48 7.52 12.48 8Q12.48 8.48 12.16 8.75Z",
+    "skip-end-fill": "M12.48 4Q12.48 3.79 12.35 3.65Q12.21 3.52 12 3.52Q11.79 3.52 11.65 3.65Q11.52 3.79 11.52 4V7.25L5.23 3.63Q4.8 3.36 4.4 3.6Q4 3.84 4 4.32V11.68Q4 12.16 4.4 12.4Q4.8 12.64 5.23 12.37L11.52 8.75V12Q11.52 12.21 11.65 12.35Q11.79 12.48 12 12.48Q12.21 12.48 12.35 12.35Q12.48 12.21 12.48 12Z",
+    "arrows-fullscreen": "M5.81 10.19Q5.71 10.03 5.49 10.03Q5.28 10.03 5.12 10.19L1.01 14.29V11.52Q1.01 11.31 0.88 11.15Q0.75 10.99 0.53 10.99Q0.32 10.99 0.16 11.15Q0 11.31 0 11.52V15.47Q0 15.68 0.16 15.84Q0.32 16 0.53 16H4.48Q4.69 16 4.85 15.84Q5.01 15.68 5.01 15.47Q5.01 15.25 4.85 15.12Q4.69 14.99 4.48 14.99H1.71L5.81 10.88Q5.97 10.72 5.97 10.51Q5.97 10.29 5.81 10.19ZM10.19 10.19Q10.29 10.03 10.51 10.03Q10.72 10.03 10.88 10.19L14.99 14.29V11.52Q14.99 11.31 15.12 11.15Q15.25 10.99 15.47 10.99Q15.68 10.99 15.84 11.15Q16 11.31 16 11.52V15.47Q16 15.68 15.84 15.84Q15.68 16 15.47 16H11.52Q11.31 16 11.15 15.84Q10.99 15.68 10.99 15.47Q10.99 15.25 11.15 15.12Q11.31 14.99 11.52 14.99H14.29L10.19 10.88Q10.03 10.72 10.03 10.51Q10.03 10.29 10.19 10.19ZM10.19 5.81Q10.29 5.97 10.51 5.97Q10.72 5.97 10.88 5.81L14.99 1.71V4.48Q14.99 4.69 15.12 4.85Q15.25 5.01 15.47 5.01Q15.68 5.01 15.84 4.85Q16 4.69 16 4.48V0.53Q16 0.32 15.84 0.16Q15.68 0 15.47 0H11.52Q11.31 0 11.15 0.16Q10.99 0.32 10.99 0.53Q10.99 0.75 11.15 0.88Q11.31 1.01 11.52 1.01H14.29L10.19 5.12Q10.03 5.28 10.03 5.49Q10.03 5.71 10.19 5.81ZM5.81 5.81Q5.71 5.97 5.49 5.97Q5.28 5.97 5.12 5.81L1.01 1.71V4.48Q1.01 4.69 0.88 4.85Q0.75 5.01 0.53 5.01Q0.32 5.01 0.16 4.85Q0 4.69 0 4.48V0.53Q0 0.32 0.16 0.16Q0.32 0 0.53 0H4.48Q4.69 0 4.85 0.16Q5.01 0.32 5.01 0.53Q5.01 0.75 4.85 0.88Q4.69 1.01 4.48 1.01H1.71L5.81 5.12Q5.97 5.28 5.97 5.49Q5.97 5.71 5.81 5.81Z",
+    "fullscreen-exit": "M5.49 0Q5.71 0 5.87 0.13Q6.03 0.27 6.03 0.48V4.48Q6.03 5.12 5.57 5.55Q5.12 5.97 4.48 5.97H0.48Q0.27 5.97 0.13 5.84Q0 5.71 0 5.49Q0 5.28 0.13 5.15Q0.27 5.01 0.48 5.01H4.48Q4.69 5.01 4.85 4.85Q5.01 4.69 5.01 4.48V0.48Q5.01 0.27 5.15 0.13Q5.28 0 5.49 0ZM10.51 0Q10.72 0 10.85 0.13Q10.99 0.27 10.99 0.48V4.48Q10.99 4.69 11.15 4.85Q11.31 5.01 11.52 5.01H15.52Q15.73 5.01 15.87 5.15Q16 5.28 16 5.49Q16 5.71 15.87 5.87Q15.73 6.03 15.52 6.03H11.52Q10.88 6.03 10.45 5.57Q10.03 5.12 10.03 4.48V0.48Q10.03 0.27 10.16 0.13Q10.29 0 10.51 0ZM0 10.51Q0 10.29 0.13 10.13Q0.27 9.97 0.48 9.97H4.48Q5.12 9.97 5.55 10.43Q5.97 10.88 5.97 11.52V15.52Q6.03 15.73 5.87 15.87Q5.71 16 5.49 16Q5.28 16 5.15 15.87Q5.01 15.73 5.01 15.52V11.52Q5.01 11.31 4.85 11.15Q4.69 10.99 4.48 10.99H0.48Q0.27 10.99 0.13 10.85Q0 10.72 0 10.51ZM10.03 11.52Q9.97 10.88 10.43 10.45Q10.88 10.03 11.52 10.03H15.52Q15.73 9.97 15.87 10.13Q16 10.29 16 10.51Q16 10.72 15.87 10.85Q15.73 10.99 15.52 10.99H11.52Q11.31 10.99 11.15 11.15Q10.99 11.31 10.99 11.52V15.52Q10.99 15.73 10.85 15.87Q10.72 16 10.51 16Q10.29 16 10.13 15.87Q9.97 15.73 9.97 15.52Z",
+  };
 
   function make(tag, className, content) {
     const element = document.createElement(tag);
@@ -40,6 +53,17 @@
     return parts;
   }
 
+  function icon(name) {
+    const drawing = document.createElementNS(SVG, "svg");
+    drawing.setAttribute("class", "viz-icon");
+    drawing.setAttribute("viewBox", "0 0 16 16");
+    drawing.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(SVG, "path");
+    path.setAttribute("d", ICONS[name]);
+    drawing.append(path);
+    return drawing;
+  }
+
   function references(info) {
     return [
       ...(info.items || []), ...(info.members || []), ...(info.pairs || []).flat(),
@@ -48,7 +72,7 @@
   }
 
   class Visualizer {
-    constructor(host, recording) {
+    constructor(host, recording, lines) {
       this.host = host;
       this.recording = recording;
       this.position = 0;
@@ -57,7 +81,7 @@
       this.frames = new Map();
       this.objects = new Map();
       this.arrows = new Map();
-      this.build();
+      this.build(lines);
       this.columns = this.countColumns();
       this.calls = this.recording.steps.some((step) => step.frames.some((frame) => frame.caller));
       new ResizeObserver(() => this.resized()).observe(this.root);
@@ -66,14 +90,14 @@
 
     // --- Structure
 
-    build() {
+    build(lines) {
       const root = this.root = make("div", "viz");
       root.tabIndex = -1;
       root.setAttribute("role", "group");
       root.setAttribute("aria-label", `Execução passo a passo de ${this.recording.program}`);
 
       this.code = make("div", "viz-code");
-      this.lines = this.sourceLines().map((line, index) => {
+      this.lines = this.sourceLines(lines).map((line, index) => {
         const row = make("div", "viz-line");
         row.dataset.line = index + 1;
         row.append(make("span", "viz-number", String(index + 1)), line);
@@ -129,10 +153,10 @@
       this.caption.setAttribute("aria-live", "polite");
 
       const bar = make("div", "viz-bar");
-      const button = (icon, label, action) => {
+      const button = (name, label, action) => {
         const element = make("button", "viz-button");
         element.type = "button";
-        element.innerHTML = `<i class="bi bi-${icon}" aria-hidden="true"></i>`;
+        element.append(icon(name));
         element.title = label;
         element.setAttribute("aria-label", label);
         element.addEventListener("click", action);
@@ -163,21 +187,12 @@
       this.host.append(root);
     }
 
-    // Reuses the highlighted lines of the program, which is above the sample run.
-    sourceLines() {
-      let colored = [];
-      for (let block = this.host.previousElementSibling; block && !colored.length; block = block.previousElementSibling) {
-        colored = [...block.querySelectorAll("pre code > span[id]")];
-      }
+    sourceLines(colored) {
       const plain = this.recording.source.split("\n");
       return plain.map((text, index) => {
         const line = make("span", "viz-text");
-        if (colored.length === plain.length) {
-          line.innerHTML = colored[index].innerHTML;
-          line.querySelectorAll("a").forEach((anchor) => anchor.remove());
-        } else {
-          line.textContent = text;
-        }
+        if (colored.length === plain.length) line.append(...colored[index].cloneNode(true).childNodes);
+        else line.textContent = text;
         return line;
       });
     }
@@ -200,7 +215,7 @@
       const label = on ? "Sair da tela cheia" : "Tela cheia";
       this.full.title = label;
       this.full.setAttribute("aria-label", label);
-      this.full.firstChild.className = on ? "bi bi-fullscreen-exit" : "bi bi-arrows-fullscreen";
+      this.full.replaceChildren(icon(on ? "fullscreen-exit" : "arrows-fullscreen"));
       this.tallest = 0;
       this.draw(false);
       this.root.focus({ preventScroll: true });
@@ -843,46 +858,13 @@
     }
   }
 
-  function load(source) {
-    return new Promise((resolve, reject) => {
-      const script = make("script");
-      script.src = source;
-      script.onload = resolve;
-      script.onerror = reject;
-      document.head.append(script);
-    });
-  }
-
-  function open(host, button) {
-    if (host.visualizer) {
-      const hide = !host.visualizer.root.hidden;
-      host.visualizer.root.hidden = hide;
-      button.setAttribute("aria-expanded", String(!hide));
-      button.lastChild.textContent = hide ? "Ver passo a passo" : "Fechar passo a passo";
-      return Promise.resolve(host.visualizer);
-    }
-    button.disabled = true;
-    return load(host.dataset.source).then(() => {
-      host.visualizer = new Visualizer(host, window.programTraces[host.dataset.program]);
-      button.setAttribute("aria-expanded", "true");
-      button.lastChild.textContent = "Fechar passo a passo";
-      return host.visualizer;
-    }).catch(() => {
-      button.lastChild.textContent = "Não foi possível abrir. Tentar de novo";
-    }).finally(() => {
-      button.disabled = false;
-    });
-  }
-
-  document.addEventListener("DOMContentLoaded", () => {
-    document.querySelectorAll(".program-visualizer").forEach((host) => {
-      const button = make("button", "viz-open");
-      button.type = "button";
-      button.setAttribute("aria-expanded", "false");
-      button.innerHTML = '<i class="bi bi-play-circle" aria-hidden="true"></i> <span>Ver passo a passo</span>';
-      button.addEventListener("click", () => open(host, button));
-      host.prepend(button);
-      host.openVisualizer = () => open(host, button);
-    });
-  });
+  window.ProgramVisualizer = {
+    /* Draws a recording at the end of `host` and returns its Visualizer. With
+       `lines`, elements with the lines of the program, already coloured, these
+       are shown instead of the plain text. */
+    show(host, recording, { lines = [] } = {}) {
+      if (recording.format !== FORMAT) throw new Error(`recording format ${recording.format}, expected ${FORMAT}`);
+      return new Visualizer(host, recording, lines);
+    },
+  };
 })();
