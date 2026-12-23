@@ -277,6 +277,43 @@
   color: #fff;
 }
 
+/* Numbers of a range */
+.viz-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 0.1rem 0.45rem 0.25rem;
+  font-family: var(--viz-mono);
+  font-size: 0.8125rem;
+}
+
+.viz-number-in,
+.viz-number-now {
+  min-width: 1.5em;
+  padding: 0 0.25em;
+  border: 1px solid #b7c6d6;
+  border-radius: 3px;
+  background: #fff;
+  text-align: center;
+}
+
+.viz-number-now {
+  border-color: var(--viz-accent);
+  background: var(--viz-accent);
+  color: #fff;
+}
+
+.viz-numbers .viz-empty {
+  padding: 0;
+  font-family: var(--bs-body-font-family, inherit);
+}
+
+.viz-limits {
+  padding: 0 0.45rem 0.25rem;
+  color: #56657a;
+  font-size: 0.75rem;
+}
+
 .viz-empty {
   padding: 0.1rem 0.45rem 0.25rem;
   color: #6c757d;
@@ -352,6 +389,69 @@
 
 .viz:not(.viz-wide) .viz-content {
   font-size: 0.8125rem;
+}
+
+/* Highlight of a variable or object and its links: everything else fades. */
+.viz-object,
+.viz-row[data-pick] {
+  cursor: pointer;
+}
+
+.viz-row[data-pick]:hover {
+  background: #e6ebf1;
+}
+
+[data-pick]:focus-visible {
+  outline: 2px solid var(--viz-accent);
+  outline-offset: -2px;
+}
+
+.viz-row[aria-pressed="true"] {
+  background: #dbe6f2;
+  box-shadow: inset 0 0 0 2px var(--viz-ink);
+}
+
+.viz-row.viz-dim,
+.viz-object.viz-dim {
+  opacity: 0.25;
+}
+
+.viz-wire.viz-dim {
+  opacity: 0.12;
+}
+
+/* Each pair of a highlighted dictionary has a colour: row, arrows and objects. */
+[data-hue="0"] { --viz-hue: #1769aa; }
+[data-hue="1"] { --viz-hue: #a4268c; }
+[data-hue="2"] { --viz-hue: #2b7a34; }
+[data-hue="3"] { --viz-hue: #8a5a00; }
+[data-hue="4"] { --viz-hue: #6442c8; }
+
+.viz-row[data-hue] .viz-dot {
+  background: var(--viz-hue);
+}
+
+.viz-object[data-hue] {
+  border-color: var(--viz-hue);
+  box-shadow: 0 0 0 1px var(--viz-hue);
+}
+
+.viz-object.viz-picked {
+  background: #dbe6f2;
+  box-shadow: 0 0 0 2px var(--viz-hue, var(--viz-ink));
+}
+
+.viz-wire[data-hue] {
+  stroke: var(--viz-hue);
+  stroke-width: 2;
+}
+
+.viz-hint {
+  min-height: 1.5em;
+  position: absolute;
+  left: 0;
+  color: #56657a;
+  font-size: 0.75rem;
 }
 
 /* Output */
@@ -493,7 +593,8 @@
   inset: 0;
   z-index: 2000;
   align-content: start;
-  grid-template-rows: auto auto 1fr auto;
+  /* max-content: an "auto" row would shrink the code until it disappears. */
+  grid-template-rows: max-content max-content 1fr auto;
   margin: 0;
   overflow: auto;
   border: 0;
@@ -509,6 +610,25 @@
   margin-bottom: 0;
 }
 
+/* The code stays in place, always with the same height, and the state scrolls
+   below it. Half a line shows that there is more code. */
+.viz-full:not(.viz-wide) {
+  padding-top: 0;
+}
+
+.viz-full:not(.viz-wide) .viz-code {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  max-height: calc(7.5 * 1.6em);
+}
+
+.viz-full.viz-wide .viz-program {
+  position: sticky;
+  top: 0;
+  align-self: start;
+}
+
 /* A phone lying on its side has little height to spare. */
 @media (max-height: 480px) {
   .viz .viz-caption {
@@ -517,6 +637,14 @@
 
   .viz .viz-code {
     max-height: 60vh;
+  }
+
+  .viz-full:not(.viz-wide) .viz-code {
+    max-height: calc(4.5 * 1.6em);
+  }
+
+  .viz-full.viz-wide .viz-code {
+    max-height: 45vh;
   }
 
   .viz .viz-count {

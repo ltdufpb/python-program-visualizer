@@ -17,6 +17,10 @@
   const TYPES = { function: "função", class: "classe", module: "módulo", NoneType: "None" };
   const FRAMES_SHOWN = 4;
   const GUTTER = 20;
+  // Colours that tell the pairs of a highlighted dictionary apart.
+  const HUES = 5;
+  // A range with more numbers than this is shortened.
+  const RANGE_SHOWN = 12;
   const SVG = "http://www.w3.org/2000/svg";
 
   function make(tag, className, content) {
@@ -89,7 +93,20 @@
       this.behind.innerHTML =
         '<defs><marker id="viz-tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" ' +
         'orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8z" fill="context-stroke"/></marker></defs>';
-      this.state.append(this.behind, this.front);
+      this.hint = make("div", "viz-hint");
+      this.state.append(this.behind, this.front, this.hint);
+      const pick = (event) => {
+        // A row stands for itself; any other part of an object, for the object.
+        const row = event.target.closest("[data-pick]");
+        const object = event.target.closest(".viz-object");
+        const id = row ? row.dataset.pick : object && `object/${object.dataset.object}`;
+        if (id) this.pick(id);
+        return id;
+      };
+      this.state.addEventListener("click", pick);
+      this.state.addEventListener("keydown", (event) => {
+        if ((event.key === "Enter" || event.key === " ") && pick(event)) event.preventDefault();
+      });
 
       const output = make("div", "viz-output");
       output.append(make("div", "viz-label", "Saída do programa"));
@@ -184,6 +201,7 @@
       this.full.setAttribute("aria-label", label);
       this.full.firstChild.className = on ? "bi bi-fullscreen-exit" : "bi bi-arrows-fullscreen";
       this.tallest = 0;
+      this.draw(false);
       this.root.focus({ preventScroll: true });
     }
 
@@ -229,7 +247,44 @@
       this.first.disabled = this.previous.disabled = this.position === 0;
       this.last.disabled = this.next.disabled = this.position === steps.length - 1;
       this.root.classList.toggle("viz-moving", forward);
+      // Rows are made again at each step: the focus goes to the new one.
+      const focused = this.state.contains(document.activeElement) && document.activeElement.dataset.pick;
       this.drawState(step, before);
+      if (focused) {
+        const row = [...this.state.querySelectorAll("[data-pick]")].find((item) => item.dataset.pick === focused);
+        (row || this.root).focus({ preventScroll: true });
+      }
+      this.reveal(forward);
+    }
+
+    // In full screen, scrolls to what changed in this step, if it is hidden
+    // below the controls or behind the code.
+    reveal(smooth) {
+      const { root, state, code } = this;
+      if (!root.classList.contains("viz-full")) return;
+      const changed = this.wires.filter((wire) => wire.changed);
+      let cards = changed.map((wire) => this.objects.get(wire.target)).filter(Boolean);
+      cards.push(...changed.map((wire) => wire.card), ...state.querySelectorAll(".viz-modified"));
+      if (!cards.length) cards = [...state.querySelectorAll(".viz-current")];
+      if (!cards.length) return;
+      const wide = root.classList.contains("viz-wide");
+      const top = (wide ? 0 : code.offsetHeight) + 8;
+      const room = root.clientHeight - this.caption.parentElement.offsetHeight - top - 8;
+      const origin = state.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop - top;
+      const ends = (list) => [
+        origin + Math.min(...list.map((card) => card.spot.y)),
+        origin + Math.max(...list.map((card) => card.spot.y + card.offsetHeight)),
+      ];
+      let [start, end] = ends(cards);
+      // Too far apart to be seen together: the object matters more.
+      if (end - start > room) [start, end] = ends(cards.slice(0, 1));
+      let target = root.scrollTop;
+      if (end > target + room) target = end - room;
+      if (start < target) target = start;
+      // Close to the beginning, shows the beginning.
+      if (end <= room) target = 0;
+      const still = !smooth || matchMedia("(prefers-reduced-motion: reduce)").matches;
+      root.scrollTo({ top: Math.max(0, target), behavior: still ? "instant" : "smooth" });
     }
 
     // --- Code and output
@@ -342,6 +397,81 @@
 
       this.place(frames, depth, wires);
       this.drawWires(wires, frames);
+      this.wires = wires;
+      this.step = step;
+      this.drawPicked();
+    }
+
+    // --- Highlight: one variable, one row of a collection or one object, and
+    // --- what is linked to it
+
+    pick(id) {
+      this.picked = this.picked === id ? null : id;
+      this.drawPicked();
+    }
+
+    // The choice stays from step to step. In a step that does not have that
+    // variable, everything is shown as usual.
+    drawPicked() {
+      const chosen = this.wires.filter((wire) => wire.pick === this.picked);
+      const own = [...this.objects.keys()].find((number) => this.picked === `object/${number}`);
+      const active = chosen.length > 0 || own !== undefined;
+      const reached = new Set();
+      const visit = (number) => {
+        if (reached.has(number) || !(number in this.step.heap)) return;
+        reached.add(number);
+        references(this.info(this.step, number)).forEach(visit);
+      };
+      chosen.forEach((wire) => visit(wire.target));
+
+      const lit = new Set(chosen);
+      // From an object, also the way back: collections and variables that lead to it.
+      const leading = own === undefined ? [] : [own];
+      for (const number of leading) {
+        for (const wire of this.wires.filter((item) => item.target === number)) {
+          lit.add(wire);
+          const holder = Number(wire.card.dataset.object);
+          if (holder && !leading.includes(holder)) leading.push(holder);
+          // The key and the value of a pair are shown together.
+          for (const other of this.wires) {
+            if (other.row !== wire.row || other === wire) continue;
+            lit.add(other);
+            visit(other.target);
+          }
+        }
+      }
+      if (own !== undefined) visit(own);
+      for (const wire of this.wires) if (reached.has(Number(wire.card.dataset.object))) lit.add(wire);
+      const rows = new Set([...lit].map((wire) => wire.row));
+      const cards = new Set([...lit].map((wire) => wire.card));
+      for (const wire of this.wires) {
+        wire.row.classList.toggle("viz-dim", active && !rows.has(wire.row));
+        wire.row.setAttribute("aria-pressed", String(active && wire.pick === this.picked));
+      }
+      for (const [number, element] of this.objects) {
+        element.classList.toggle("viz-dim", active && !reached.has(Number(number)) && !cards.has(element));
+        element.classList.toggle("viz-picked", number === own);
+        element.querySelector(".viz-type").setAttribute("aria-pressed", String(number === own));
+      }
+      const paths = new Set([...lit].map((wire) => wire.id));
+      for (const [id, path] of this.arrows) path.classList.toggle("viz-dim", active && !paths.has(id));
+
+      this.state.querySelectorAll("[data-hue]").forEach((item) => delete item.dataset.hue);
+      const pairs = active ? [...lit].filter((wire) => wire.pair !== undefined) : [];
+      for (const wire of pairs) {
+        const hue = wire.pair % HUES;
+        const path = this.arrows.get(wire.id);
+        wire.row.dataset.hue = hue;
+        if (path) path.dataset.hue = hue;
+        // An object that belongs to several pairs keeps the usual border.
+        const shared = pairs.some((other) => other.target === wire.target && other.row !== wire.row);
+        const target = this.objects.get(wire.target);
+        if (target && !shared) target.dataset.hue = hue;
+      }
+
+      const verb = matchMedia("(hover: hover)").matches ? "Clique" : "Toque";
+      this.hint.textContent = active ? `${verb} de novo no destaque para mostrar tudo.`
+        : `${verb} em uma variável ou objeto para ver suas ligações.`;
     }
 
     // Keeps one element per key, so that CSS can animate what moves.
@@ -373,7 +503,12 @@
       row.append(text, dot);
       if (options.changed) row.classList.add("viz-changed");
       if (options.marked) row.classList.add("viz-marked");
-      options.wires.push({ id, dot, target, changed: options.changed, quiet: options.quiet });
+      const pick = options.pick || id;
+      row.dataset.pick = pick;
+      row.tabIndex = 0;
+      row.setAttribute("role", "button");
+      row.title = "Destacar";
+      options.wires.push({ id, pick, row, dot, target, changed: options.changed, quiet: options.quiet });
       return row;
     }
 
@@ -405,9 +540,12 @@
         rows.push(row);
       }
       (frame.values || []).forEach(([text, target], index) =>
-        rows.push(this.row("viz-value", text, `${frame.key}/value${index}`, target, { wires, quiet })));
+        rows.push(this.row("viz-value", text, `${frame.key}/value${index}`, target,
+          // Another expression may take this place in the next steps.
+          { wires, quiet, pick: `${frame.key}/value${index}/${text}` })));
       (frame.results || []).forEach((target, index) =>
-        rows.push(this.row("viz-value", index ? "" : "resultado", `${frame.key}/result${index}`, target, { wires, quiet: true })));
+        rows.push(this.row("viz-value", index ? "" : "resultado", `${frame.key}/result${index}`, target,
+          { wires, quiet: true, pick: `${frame.key}/result${index}/${target}` })));
       if (frame.failed) rows.push(this.row("viz-failed", "exceção", `${frame.key}/failed`, frame.failed, { wires, changed: true }));
       if (frame.result) rows.push(this.row("viz-result", "retorno", `${frame.key}/return`, frame.result, { wires, changed: true }));
       if (rows.length === 1) rows.push(make("div", "viz-empty", "nenhuma variável"));
@@ -420,7 +558,11 @@
       const changed = Boolean(old) && before.heap[number] !== step.heap[number];
       element.dataset.object = number;
       element.classList.toggle("viz-modified", changed);
-      const parts = [make("div", "viz-type", TYPES[info.type] || info.type)];
+      const type = make("div", "viz-type", TYPES[info.type] || info.type);
+      type.dataset.pick = `object/${number}`;
+      type.tabIndex = 0;
+      type.setAttribute("role", "button");
+      const parts = [type];
       const add = (list, was, label) => (list || []).forEach((target, index) => {
         parts.push(this.row("viz-item", label(index), `${number}/${index}`, target, {
           wires, marked: marked === index, quiet: true, changed: changed && (!was || was[index] !== target),
@@ -430,6 +572,7 @@
 
       if (info.string) parts.push(this.string(info.text, marked));
       else if (info.text !== undefined) parts.push(make("div", "viz-content", info.text));
+      if (info.range) parts.push(...this.range(info.range, marked));
       add(info.items, old && old.items, (index) => String(index));
       add(info.members, old && old.members, () => "");
       if (info.pairs && info.pairs.length) {
@@ -440,9 +583,13 @@
       (info.pairs || []).forEach(([key, value], index) => {
         const was = old && old.pairs && old.pairs[index];
         const isNew = changed && (!was || was[1] !== value);
-        const row = this.row("viz-pair", "", `${number}/k${index}`, key, { wires, quiet: true, marked: marked === index });
-        const other = this.row("viz-pair", "", `${number}/v${index}`, value, { wires, quiet: true, changed: isNew });
+        const pick = `${number}/pair${index}`;
+        const row = this.row("viz-pair", "", `${number}/k${index}`, key, { wires, pick, quiet: true, marked: marked === index });
+        const other = this.row("viz-pair", "", `${number}/v${index}`, value, { wires, pick, quiet: true, changed: isNew });
         row.append(...other.childNodes);
+        row.setAttribute("aria-label", `par ${index + 1}: chave e valor`);
+        wires[wires.length - 1].row = row;
+        wires.slice(-2).forEach((wire) => { wire.pair = index; });
         row.classList.toggle("viz-changed", isNew);
         row.dataset.item = index;
         parts.push(row);
@@ -472,6 +619,29 @@
       content.append('"' + characters.slice(0, marked).join(""), make("mark", "", characters[marked] || ""),
         characters.slice(marked + 1).join("") + '"');
       return content;
+    }
+
+    // The numbers that a range produces, with the current one of the loop in
+    // evidence, and the three values that define them. A long range shows its
+    // beginning, its end and the surroundings of the current number.
+    range([start, stop, step, count], marked) {
+      const numbers = make("div", "viz-numbers");
+      const wanted = count <= RANGE_SHOWN ? [...Array(count).keys()]
+        : [0, 1, 2, marked - 1, marked, marked + 1, count - 2, count - 1];
+      const indexes = [...new Set(wanted)].filter((index) => index >= 0 && index < count).sort((a, b) => a - b);
+      indexes.forEach((index, order) => {
+        if (order && index > indexes[order - 1] + 1) numbers.append(make("span", "", "…"));
+        numbers.append(make("span", index === marked ? "viz-number-now" : "viz-number-in", String(start + index * step)));
+      });
+      if (!count) numbers.append(make("span", "viz-empty", "nenhum número"));
+      const limits = make("div", "viz-limits");
+      for (const [label, value] of [["início", start], ["fim", stop], ["passo", step]]) {
+        const line = make("div", "", `${label} `);
+        line.append(make("b", "", String(value)));
+        if (label === "fim") line.append(" (não entra)");
+        limits.append(line);
+      }
+      return [numbers, limits];
     }
 
     // Frames form the left column. Objects go to columns by depth, each one as
@@ -530,7 +700,8 @@
         bottom = Math.max(bottom, cursor);
       }
       this.tallest = Math.max(this.tallest, bottom);
-      this.state.style.height = `${this.tallest + 4}px`;
+      this.state.style.height = `${this.tallest + 4 + this.hint.offsetHeight}px`;
+      this.hint.style.top = `${this.tallest}px`;
     }
 
     move(element, x, y) {
