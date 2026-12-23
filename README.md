@@ -50,7 +50,7 @@ programa produz:
 | `--detail expressions` | grava também os resultados intermediários |
 | `--random-seed` | fixa os números sorteados pelo módulo `random` |
 
-Requer apenas Python; as versões 3.11 e 3.13 são testadas. A ordem em que
+Requer o Python 3.13, sem outras bibliotecas. A ordem em que
 conjuntos de textos aparecem é fixada pela variável de ambiente `PYTHONHASHSEED`.
 
 O comando acima executa o programa **sem isolamento**. Para isolar, use
