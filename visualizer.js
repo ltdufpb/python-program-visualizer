@@ -96,10 +96,11 @@
       this.hint = make("div", "viz-hint");
       this.state.append(this.behind, this.front, this.hint);
       const pick = (event) => {
-        // A row stands for itself; any other part of an object, for the object.
+        // A row stands for itself; any other part of a card, for the whole card.
         const row = event.target.closest("[data-pick]");
         const object = event.target.closest(".viz-object");
-        const id = row ? row.dataset.pick : object && `object/${object.dataset.object}`;
+        const title = event.target.closest(".viz-frame")?.querySelector(".viz-title");
+        const id = row ? row.dataset.pick : object ? `object/${object.dataset.object}` : title?.dataset.pick;
         if (id) this.pick(id);
         return id;
       };
@@ -402,8 +403,8 @@
       this.drawPicked();
     }
 
-    // --- Highlight: one variable, one row of a collection or one object, and
-    // --- what is linked to it
+    // --- Highlight: one variable, one row of a collection, one object or one
+    // --- frame, and what is linked to it
 
     pick(id) {
       this.picked = this.picked === id ? null : id;
@@ -413,9 +414,11 @@
     // The choice stays from step to step. In a step that does not have that
     // variable, everything is shown as usual.
     drawPicked() {
-      const chosen = this.wires.filter((wire) => wire.pick === this.picked);
+      const place = [...this.frames.keys()].find((key) => this.picked === `frame/${key}`);
+      const chosen = this.wires.filter((wire) =>
+        wire.pick === this.picked || (place !== undefined && wire.card === this.frames.get(place)));
       const own = [...this.objects.keys()].find((number) => this.picked === `object/${number}`);
-      const active = chosen.length > 0 || own !== undefined;
+      const active = chosen.length > 0 || own !== undefined || place !== undefined;
       const reached = new Set();
       const visit = (number) => {
         if (reached.has(number) || !(number in this.step.heap)) return;
@@ -453,6 +456,10 @@
         element.classList.toggle("viz-picked", number === own);
         element.querySelector(".viz-type").setAttribute("aria-pressed", String(number === own));
       }
+      for (const [key, element] of this.frames) {
+        element.classList.toggle("viz-picked", key === place);
+        element.querySelector(".viz-title")?.setAttribute("aria-pressed", String(key === place));
+      }
       const paths = new Set([...lit].map((wire) => wire.id));
       for (const [id, path] of this.arrows) path.classList.toggle("viz-dim", active && !paths.has(id));
 
@@ -471,7 +478,7 @@
 
       const verb = matchMedia("(hover: hover)").matches ? "Clique" : "Toque";
       this.hint.textContent = active ? `${verb} de novo no destaque para mostrar tudo.`
-        : `${verb} em uma variável ou objeto para ver suas ligações.`;
+        : `${verb} em um contexto, variável ou objeto para destacar.`;
     }
 
     // Keeps one element per key, so that CSS can animate what moves.
@@ -527,6 +534,10 @@
       const known = new Map(old ? old.names : []);
       const quiet = !frame.current && !String(frame.key).includes("c");
       const title = make("div", "viz-title", frame.label);
+      title.dataset.pick = `frame/${frame.key}`;
+      title.tabIndex = 0;
+      title.setAttribute("role", "button");
+      title.title = "Destacar as variáveis deste contexto";
       const rows = [title];
       element.classList.toggle("viz-current", Boolean(frame.current));
       element.classList.toggle("viz-suspended", Boolean(frame.suspended));

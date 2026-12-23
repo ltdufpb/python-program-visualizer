@@ -392,6 +392,7 @@
 }
 
 /* Highlight of a variable or object and its links: everything else fades. */
+.viz-title,
 .viz-object,
 .viz-row[data-pick] {
   cursor: pointer;
@@ -434,6 +435,10 @@
 .viz-object[data-hue] {
   border-color: var(--viz-hue);
   box-shadow: 0 0 0 1px var(--viz-hue);
+}
+
+.viz-frame.viz-picked {
+  box-shadow: 0 0 0 3px #8fb4dc;
 }
 
 .viz-object.viz-picked {
