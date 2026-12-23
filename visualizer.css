@@ -362,6 +362,22 @@
   stroke-width: 2.2;
 }
 
+/* In a dictionary, the arrow of a key is solid and the arrow of a value is
+   dotted. The header shows both lines. */
+.viz-wire.viz-dotted {
+  stroke-dasharray: 0.1 4.5;
+  stroke-linecap: round;
+  stroke-width: 2.4;
+}
+
+.viz-pair-header .viz-key:first-child {
+  border-bottom: 2px solid var(--viz-line);
+}
+
+.viz-pair-header .viz-key:last-child {
+  border-bottom: 2px dotted var(--viz-line);
+}
+
 .viz-pair {
   gap: 0.2rem;
 }

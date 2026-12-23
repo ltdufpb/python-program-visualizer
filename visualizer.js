@@ -601,6 +601,7 @@
         row.setAttribute("aria-label", `par ${index + 1}: chave e valor`);
         wires[wires.length - 1].row = row;
         wires.slice(-2).forEach((wire) => { wire.pair = index; });
+        wires[wires.length - 1].value = true;
         row.classList.toggle("viz-changed", isNew);
         row.dataset.item = index;
         parts.push(row);
@@ -812,6 +813,7 @@
         path.setAttribute("d", data);
         path.style.d = `path("${data}")`;
         path.setAttribute("class", wire.changed ? "viz-wire viz-changed" : wire.quiet ? "viz-wire viz-quiet" : "viz-wire");
+        path.classList.toggle("viz-dotted", Boolean(wire.value));
         wanted.add(wire.id);
       }
       for (const frame of frames) {
