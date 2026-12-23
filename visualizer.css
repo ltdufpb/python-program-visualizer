@@ -179,6 +179,12 @@
   border-style: dashed;
 }
 
+/* The frame that a call goes back to, in the step in which it ends. */
+.viz-destination {
+  border-color: var(--viz-accent);
+  box-shadow: 0 0 0 1px var(--viz-accent);
+}
+
 .viz-row {
   display: flex;
   align-items: center;
@@ -380,13 +386,18 @@
 }
 
 .viz-picture {
-  display: block;
-  width: 100%;
   max-width: 24rem;
+  margin: 0.4rem 0 0;
 }
 
-.viz-screen[hidden],
-.viz-picture[hidden] {
+.viz-picture img {
+  display: block;
+  max-width: 100%;
+  border: 1px solid #dee2e6;
+  border-radius: 0.3rem;
+}
+
+.viz-screen[hidden] {
   display: none;
 }
 

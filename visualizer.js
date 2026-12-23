@@ -7,13 +7,16 @@
    A recording has `steps` and `objects` (each distinct object state is stored
    once). A step has: line/next (lines just executed and about to run), say
    (caption about what happened), will (caption about what comes next), frames,
+   each one with caller (key of the frame it goes back to when it ends),
    heap (object number -> index in `objects`), marks (item a loop is at), out
-   (how much of the output exists). See trace-program.py. */
+   (how much of the output exists), pictures (indexes in the `pictures` of the
+   recording: open windows and saved files). See trace-program.py. */
 (function () {
   "use strict";
 
   const TYPES = { function: "função", class: "classe", module: "módulo", NoneType: "None" };
   const FRAMES_SHOWN = 4;
+  const GUTTER = 20;
   const SVG = "http://www.w3.org/2000/svg";
 
   function make(tag, className, content) {
@@ -52,6 +55,7 @@
       this.arrows = new Map();
       this.build();
       this.columns = this.countColumns();
+      this.calls = this.recording.steps.some((step) => step.frames.some((frame) => frame.caller));
       new ResizeObserver(() => this.resized()).observe(this.root);
       this.resized();
     }
@@ -91,12 +95,17 @@
       output.append(make("div", "viz-label", "Saída do programa"));
       this.screen = make("pre", "viz-screen");
       output.append(this.screen);
-      if (this.recording.picture) {
-        this.picture = make("img", "viz-picture");
-        this.picture.src = this.recording.picture;
-        this.picture.alt = "Janela aberta pelo programa";
-        output.append(this.picture);
-      }
+      // What the program shows in windows or saves in files.
+      this.gallery = make("div", "viz-gallery");
+      this.pictures = (this.recording.pictures || []).map(({ src, name }) => {
+        const figure = make("figure", "viz-picture");
+        const image = make("img");
+        image.src = src;
+        image.alt = name ? `Imagem do arquivo ${name}` : "Janela aberta pelo programa";
+        figure.append(make("figcaption", "viz-label", name ? `Arquivo ${name}` : "Janela do programa"), image);
+        return figure;
+      });
+      if (this.pictures.length) output.append(this.gallery);
 
       this.caption = make("div", "viz-caption");
       this.caption.setAttribute("aria-live", "polite");
@@ -262,11 +271,12 @@
       parts.push(characters.slice(at, step.out).join(""));
       this.screen.replaceChildren(...parts);
       this.screen.scrollTop = this.screen.scrollHeight;
-      if (this.picture) {
-        const open = step === this.recording.steps[this.recording.steps.length - 1];
-        this.picture.hidden = !open;
-        this.screen.hidden = open;
+      const shown = (step.pictures || []).map((index) => this.pictures[index]);
+      if (shown.length !== this.gallery.children.length || shown.some((item, index) => item !== this.gallery.children[index])) {
+        this.gallery.replaceChildren(...shown);
       }
+      // A program that only draws has no text to show.
+      this.screen.hidden = shown.length > 0 && !output;
     }
 
     // --- State: frames, objects and arrows
@@ -306,6 +316,9 @@
       if (current) {
         current.current = true;
         if (step.result) current.result = step.result;
+        // The call ends in this step: shows the frame it goes back to.
+        const caller = step.result && frames.find((frame) => frame.key === current.caller);
+        if (caller) caller.destination = current.returning = true;
       }
       return frames;
     }
@@ -328,7 +341,7 @@
         this.fillObject(element, number, step, before, marks.get(number), wires));
 
       this.place(frames, depth, wires);
-      this.drawWires(wires);
+      this.drawWires(wires, frames);
     }
 
     // Keeps one element per key, so that CSS can animate what moves.
@@ -382,6 +395,7 @@
       const rows = [title];
       element.classList.toggle("viz-current", Boolean(frame.current));
       element.classList.toggle("viz-suspended", Boolean(frame.suspended));
+      element.classList.toggle("viz-destination", Boolean(frame.destination));
       element.dataset.frame = frame.label;
       if (frame.suspended) title.append(make("small", "", " suspensa"));
       for (const [name, target] of frame.names) {
@@ -396,7 +410,7 @@
         rows.push(this.row("viz-value", index ? "" : "resultado", `${frame.key}/result${index}`, target, { wires, quiet: true })));
       if (frame.failed) rows.push(this.row("viz-failed", "exceção", `${frame.key}/failed`, frame.failed, { wires, changed: true }));
       if (frame.result) rows.push(this.row("viz-result", "retorno", `${frame.key}/return`, frame.result, { wires, changed: true }));
-      if (rows.length === 1) rows.push(make("div", "viz-empty", "nenhum nome"));
+      if (rows.length === 1) rows.push(make("div", "viz-empty", "nenhuma variável"));
       element.replaceChildren(...rows);
     }
 
@@ -468,13 +482,15 @@
       const columns = Math.min(this.columns, wide ? 3 : 2);
       const gap = wide ? 52 : 28;
       const left = Math.round(Math.min(230, Math.max(114, width * (columns > 1 ? 0.3 : 0.42))));
-      const each = Math.floor(Math.min(210, (width - left - gap * columns - 2) / columns));
+      // Room on the left for the arrows from each frame to the call it made.
+      const gutter = this.calls ? GUTTER : 0;
+      const each = Math.floor(Math.min(210, (width - gutter - left - gap * columns - 2) / columns));
 
       let top = 0;
       for (const frame of frames) {
         const element = this.frames.get(frame.key);
         element.style.width = `${left}px`;
-        this.move(element, 0, top);
+        this.move(element, gutter, top);
         top += element.offsetHeight + 10;
       }
       let bottom = top;
@@ -507,7 +523,7 @@
           element.style.maxWidth = `${each}px`;
           element.style.minWidth = `${Math.min(each, element.querySelector(".viz-pair") ? 104 : 64)}px`;
           const place = Math.max(cursor, y);
-          this.move(element, left + gap + column * (each + gap), place);
+          this.move(element, gutter + left + gap + column * (each + gap), place);
           cursor = place + element.offsetHeight + 8;
           waiting.delete(number);
         }
@@ -586,7 +602,16 @@
       return `${data}L${points[points.length - 1]}`;
     }
 
-    drawWires(wires) {
+    // From a frame, by the left, to the call it has made and waits for.
+    routeToCall(frame, frames) {
+      const own = this.frames.get(frame.key).spot;
+      const found = frames.find((item) => item.key === frame.caller) || frames.find((item) => item.hidden);
+      const caller = this.frames.get(found.key);
+      const from = caller.spot.y + caller.offsetHeight - 11, to = own.y + 12;
+      return `M${own.x} ${from}C${own.x - 21} ${from} ${own.x - 21} ${to} ${own.x - 1} ${to}`;
+    }
+
+    drawWires(wires, frames) {
       const wanted = new Set();
       const lanes = new Map();
       for (const wire of wires) {
@@ -606,6 +631,24 @@
         path.style.d = `path("${data}")`;
         path.setAttribute("class", wire.changed ? "viz-wire viz-changed" : wire.quiet ? "viz-wire viz-quiet" : "viz-wire");
         wanted.add(wire.id);
+      }
+      for (const frame of frames) {
+        // The collapsed calls were called, in the end, by the first frame.
+        const caller = frame.hidden ? frames[0].key : frame.caller;
+        if (!caller) continue;
+        const id = `${frame.key}//caller`;
+        let path = this.arrows.get(id);
+        if (!path) {
+          path = document.createElementNS(SVG, "path");
+          path.setAttribute("marker-end", "url(#viz-tip)");
+          this.behind.append(path);
+          this.arrows.set(id, path);
+        }
+        const data = this.routeToCall({ key: frame.key, caller }, frames);
+        path.setAttribute("d", data);
+        path.style.d = `path("${data}")`;
+        path.setAttribute("class", frame.current ? "viz-wire" : "viz-wire viz-quiet");
+        wanted.add(id);
       }
       for (const [id, path] of this.arrows) {
         if (!wanted.has(id)) {
