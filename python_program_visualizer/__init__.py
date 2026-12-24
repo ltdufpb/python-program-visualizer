@@ -6,6 +6,6 @@ recording in a browser. Both work by themselves, without importing this package.
 
 from pathlib import Path
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 RECORDER = Path(__file__).parent / "recorder" / "trace-program.py"
 WEB = Path(__file__).parent / "web"

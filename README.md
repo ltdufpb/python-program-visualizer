@@ -51,7 +51,8 @@ programa produz:
 | `tkinter` | a janela, quando chega ao `mainloop()` |
 | qualquer biblioteca | arquivos PNG, JPG, GIF, SVG e WebP que o programa salva |
 
-O botão **Ocultar variáveis** dá às imagens e à saída o lugar das variáveis, para
+**Partes visíveis.** Os botões **Código**, **Variáveis** e **Saída** ocultam ou mostram
+cada parte, e as outras ocupam o lugar dela. Sem as variáveis, por exemplo, dá para
 acompanhar um desenho sem rolar a tela. A escolha continua quando se muda de passo.
 
 ## Gravar

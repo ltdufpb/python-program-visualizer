@@ -6,8 +6,8 @@
   --viz-accent: #d9660a;
   --viz-soft: #fdebd9;
   --viz-mono: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-  display: grid;
-  grid-template: "code" auto "state" auto "output" auto "controls" auto / minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: 0.6rem;
   margin-top: 0.6rem;
   padding: 0.6rem;
@@ -33,6 +33,7 @@
 }
 
 .viz-wide {
+  display: grid;
   grid-template: "program state" auto "controls controls" auto / minmax(0, 2fr) minmax(0, 3fr);
   gap: 0.8rem 1.2rem;
   padding: 1rem;
@@ -51,27 +52,55 @@
   gap: 0.8rem;
 }
 
-/* Without the variables, the output takes their place. */
-.viz-stateless {
-  grid-template: "code" auto "output" auto "controls" auto / minmax(0, 1fr);
+/* On phones: code, state, output and controls, one below the other. */
+.viz:not(.viz-wide) > *,
+.viz:not(.viz-wide) .viz-program > * {
+  flex: none;
+  min-width: 0;
 }
 
-.viz-stateless .viz-state {
+.viz:not(.viz-wide) .viz-state {
+  order: 1;
+}
+
+.viz:not(.viz-wide) .viz-output {
+  order: 2;
+}
+
+.viz:not(.viz-wide) .viz-controls {
+  order: 3;
+  margin-top: auto;
+}
+
+/* Hidden panels: the others take their place. */
+.viz-no-code .viz-code,
+.viz-no-state .viz-state,
+.viz-no-output .viz-output,
+.viz-no-code.viz-no-output .viz-program {
   display: none;
 }
 
-.viz-stateless.viz-wide {
+.viz-no-state.viz-wide {
   grid-template: "program" auto "controls" auto / minmax(0, 1fr);
 }
 
-.viz-stateless.viz-wide .viz-program {
+.viz-no-code.viz-no-output.viz-wide {
+  grid-template: "state" auto "controls" auto / minmax(0, 1fr);
+}
+
+.viz-no-state.viz-wide .viz-program {
   flex-direction: row;
   align-items: flex-start;
 }
 
-.viz-stateless.viz-wide .viz-program > * {
+.viz-no-state.viz-wide .viz-program > * {
   flex: 1;
   min-width: 0;
+}
+
+/* Without the code, what the program draws comes before the variables. */
+.viz-no-code.viz-draws:not(.viz-wide) .viz-output {
+  order: 0;
 }
 
 /* Code */
@@ -534,21 +563,42 @@
   display: none;
 }
 
-/* Without the variables, the whole picture fits between the code and the controls. */
-.viz-stateless .viz-picture img {
-  max-height: 35vh;
+/* The whole picture fits on the screen, with the other panels. */
+.viz-draws {
+  --viz-picture: 35vh;
 }
 
-.viz-stateless.viz-full .viz-picture img {
-  max-height: 45vh;
+.viz-picture img {
+  max-height: var(--viz-picture);
 }
 
-.viz-stateless.viz-wide .viz-picture img {
-  max-height: 60vh;
+.viz-draws.viz-no-code:not(.viz-wide) {
+  --viz-picture: 28vh;
 }
 
-.viz-stateless.viz-draws:not(.viz-wide) .viz-code {
+.viz-draws.viz-no-state.viz-full {
+  --viz-picture: 45vh;
+}
+
+.viz-draws.viz-no-state.viz-no-code:not(.viz-wide) {
+  --viz-picture: 50vh;
+}
+
+.viz-draws.viz-wide {
+  --viz-picture: 28vh;
+}
+
+.viz-draws.viz-wide.viz-no-code,
+.viz-draws.viz-wide.viz-no-state {
+  --viz-picture: 55vh;
+}
+
+.viz-draws.viz-no-state:not(.viz-no-output):not(.viz-wide) .viz-code {
   max-height: calc(5.5 * 1.6em);
+}
+
+.viz-draws.viz-wide:not(.viz-no-state):not(.viz-no-output) .viz-code {
+  max-height: 24vh;
 }
 
 /* Controls stay within reach of the thumb while the state scrolls. */
@@ -607,16 +657,37 @@
   font-size: 0.75rem;
 }
 
-.viz-toggle {
+.viz-panels {
+  display: flex;
   flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+/* 44px to touch, with a smaller drawing inside. */
+.viz-toggle {
   min-height: 44px;
-  padding: 0 0.2rem;
-  border: 0;
-  background: transparent;
+  margin: 0;
+  padding: 0 0.45rem;
+  border: 0 solid transparent;
+  border-width: 8px 0;
+  background: #dbe6f2;
+  background-clip: padding-box;
   color: var(--viz-ink);
   font: inherit;
-  font-size: 0.8125rem;
-  text-decoration: underline;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.viz-toggle[aria-pressed="false"] {
+  background-color: #f1f3f5;
+  color: #5f6b77;
+  font-weight: 400;
+  text-decoration: line-through;
+}
+
+.viz-toggle:focus-visible {
+  outline: 2px solid var(--viz-accent);
 }
 
 .viz-bar {
@@ -670,8 +741,6 @@
   inset: 0;
   z-index: 2000;
   align-content: start;
-  /* max-content: an "auto" row would shrink the code until it disappears. */
-  grid-template-rows: max-content max-content 1fr auto;
   margin: 0;
   overflow: auto;
   border: 0;
@@ -706,18 +775,25 @@
   align-self: start;
 }
 
-.viz-full.viz-stateless:not(.viz-wide) {
-  grid-template-rows: max-content 1fr auto;
+.viz-full.viz-no-code.viz-draws:not(.viz-wide) .viz-output {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #fff;
 }
 
 /* A small phone */
 @media (max-height: 600px) {
-  .viz-stateless.viz-draws:not(.viz-wide) .viz-code {
+  .viz-draws.viz-no-state:not(.viz-no-output):not(.viz-wide) .viz-code {
     max-height: calc(3.5 * 1.6em);
   }
 
-  .viz-stateless.viz-full .viz-picture img {
-    max-height: 35vh;
+  .viz-draws.viz-no-state.viz-full:not(.viz-no-code) {
+    --viz-picture: 33vh;
+  }
+
+  .viz-draws.viz-no-code:not(.viz-wide):not(.viz-no-state) {
+    --viz-picture: 24vh;
   }
 }
 
@@ -739,12 +815,14 @@
     max-height: 45vh;
   }
 
-  .viz-stateless.viz-wide .viz-picture img {
-    max-height: 30vh;
+  .viz-draws.viz-wide.viz-no-code,
+  .viz-draws.viz-wide.viz-no-state {
+    --viz-picture: 30vh;
   }
 
-  .viz-stateless.viz-wide.viz-full .viz-picture img {
-    max-height: 50vh;
+  .viz-draws.viz-wide.viz-full.viz-no-code,
+  .viz-draws.viz-wide.viz-full.viz-no-state {
+    --viz-picture: 50vh;
   }
 
   .viz .viz-count {
@@ -754,7 +832,7 @@
   /* The button goes beside the caption. */
   .viz .viz-controls {
     display: grid;
-    grid-template: "caption toggle" auto "bar bar" auto / minmax(0, 1fr) auto;
+    grid-template: "caption panels" auto "bar bar" auto / minmax(0, 1fr) auto;
   }
 
   .viz .viz-status {

@@ -133,7 +133,7 @@
         if ((event.key === "Enter" || event.key === " ") && pick(event)) event.preventDefault();
       });
 
-      const output = make("div", "viz-output");
+      const output = this.output = make("div", "viz-output");
       this.heading = make("div", "viz-label", "Saída do programa");
       output.append(this.heading);
       this.screen = make("pre", "viz-screen");
@@ -183,12 +183,20 @@
       this.full = button("arrows-fullscreen", "Tela cheia", () => this.toggleFull());
 
       const controls = make("div", "viz-controls");
-      // Without the variables there is room for what the program draws.
-      this.toggle = make("button", "viz-toggle", "Ocultar variáveis");
-      this.toggle.type = "button";
-      this.toggle.addEventListener("click", () => this.toggleState());
+      // Each panel can be hidden, to give its place to the others.
+      const panels = make("div", "viz-panels");
+      panels.setAttribute("role", "group");
+      panels.setAttribute("aria-label", "Partes visíveis");
+      for (const [panel, name] of [["code", "Código"], ["state", "Variáveis"], ["output", "Saída"]]) {
+        const toggle = make("button", "viz-toggle", name);
+        toggle.type = "button";
+        toggle.dataset.panel = panel;
+        toggle.addEventListener("click", () => this.togglePanel(toggle));
+        this.describe(toggle, true);
+        panels.append(toggle);
+      }
       const status = make("div", "viz-status");
-      status.append(this.count, this.toggle);
+      status.append(this.count, panels);
       controls.append(this.caption, status, bar);
       const program = make("div", "viz-program");
       program.append(this.code, output);
@@ -231,10 +239,17 @@
       this.root.focus({ preventScroll: true });
     }
 
+    describe(toggle, shown) {
+      toggle.setAttribute("aria-pressed", shown);
+      toggle.title = `${shown ? "Ocultar" : "Mostrar"} ${toggle.textContent.toLowerCase()}`;
+    }
+
     // The choice stays from step to step.
-    toggleState() {
-      this.stateless = this.root.classList.toggle("viz-stateless");
-      this.toggle.textContent = this.stateless ? "Mostrar variáveis" : "Ocultar variáveis";
+    togglePanel(toggle) {
+      const { panel } = toggle.dataset;
+      const hidden = this.root.classList.toggle(`viz-no-${panel}`);
+      this.describe(toggle, !hidden);
+      if (panel === "state") this.stateless = hidden;
       this.tallest = 0;
       this.draw(false);
     }
@@ -303,7 +318,9 @@
       if (!cards.length) cards = [...state.querySelectorAll(".viz-current")];
       if (!cards.length) return;
       const wide = root.classList.contains("viz-wide");
-      const top = (wide ? 0 : code.offsetHeight) + 8;
+      // What stays at the top: the code or, without it, what the program draws.
+      const fixed = code.offsetHeight || (root.classList.contains("viz-draws") ? this.output.offsetHeight : 0);
+      const top = (wide ? 0 : fixed) + 8;
       const room = root.clientHeight - this.caption.parentElement.offsetHeight - top - 8;
       const origin = state.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop - top;
       const ends = (list) => [
