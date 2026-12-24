@@ -51,6 +51,29 @@
   gap: 0.8rem;
 }
 
+/* Without the variables, the output takes their place. */
+.viz-stateless {
+  grid-template: "code" auto "output" auto "controls" auto / minmax(0, 1fr);
+}
+
+.viz-stateless .viz-state {
+  display: none;
+}
+
+.viz-stateless.viz-wide {
+  grid-template: "program" auto "controls" auto / minmax(0, 1fr);
+}
+
+.viz-stateless.viz-wide .viz-program {
+  flex-direction: row;
+  align-items: flex-start;
+}
+
+.viz-stateless.viz-wide .viz-program > * {
+  flex: 1;
+  min-width: 0;
+}
+
 /* Code */
 .viz-code {
   position: relative;
@@ -506,8 +529,26 @@
   border-radius: 0.3rem;
 }
 
-.viz-screen[hidden] {
+.viz-screen[hidden],
+.viz-label[hidden] {
   display: none;
+}
+
+/* Without the variables, the whole picture fits between the code and the controls. */
+.viz-stateless .viz-picture img {
+  max-height: 35vh;
+}
+
+.viz-stateless.viz-full .viz-picture img {
+  max-height: 45vh;
+}
+
+.viz-stateless.viz-wide .viz-picture img {
+  max-height: 60vh;
+}
+
+.viz-stateless.viz-draws:not(.viz-wide) .viz-code {
+  max-height: calc(5.5 * 1.6em);
 }
 
 /* Controls stay within reach of the thumb while the state scrolls. */
@@ -554,9 +595,28 @@
   overflow-wrap: anywhere;
 }
 
+.viz-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .viz-count {
+  flex: 1;
   color: #56657a;
   font-size: 0.75rem;
+}
+
+.viz-toggle {
+  flex: none;
+  min-height: 44px;
+  padding: 0 0.2rem;
+  border: 0;
+  background: transparent;
+  color: var(--viz-ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-decoration: underline;
 }
 
 .viz-bar {
@@ -646,6 +706,21 @@
   align-self: start;
 }
 
+.viz-full.viz-stateless:not(.viz-wide) {
+  grid-template-rows: max-content 1fr auto;
+}
+
+/* A small phone */
+@media (max-height: 600px) {
+  .viz-stateless.viz-draws:not(.viz-wide) .viz-code {
+    max-height: calc(3.5 * 1.6em);
+  }
+
+  .viz-stateless.viz-full .viz-picture img {
+    max-height: 35vh;
+  }
+}
+
 /* A phone lying on its side has little height to spare. */
 @media (max-height: 480px) {
   .viz .viz-caption {
@@ -664,8 +739,30 @@
     max-height: 45vh;
   }
 
+  .viz-stateless.viz-wide .viz-picture img {
+    max-height: 30vh;
+  }
+
+  .viz-stateless.viz-wide.viz-full .viz-picture img {
+    max-height: 50vh;
+  }
+
   .viz .viz-count {
     display: none;
+  }
+
+  /* The button goes beside the caption. */
+  .viz .viz-controls {
+    display: grid;
+    grid-template: "caption toggle" auto "bar bar" auto / minmax(0, 1fr) auto;
+  }
+
+  .viz .viz-status {
+    display: contents;
+  }
+
+  .viz .viz-bar {
+    grid-area: bar;
   }
 }
 

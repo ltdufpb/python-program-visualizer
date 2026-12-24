@@ -51,6 +51,9 @@ programa produz:
 | `tkinter` | a janela, quando chega ao `mainloop()` |
 | qualquer biblioteca | arquivos PNG, JPG, GIF, SVG e WebP que o programa salva |
 
+O botão **Ocultar variáveis** dá às imagens e à saída o lugar das variáveis, para
+acompanhar um desenho sem rolar a tela. A escolha continua quando se muda de passo.
+
 ## Gravar
 
     python3 recorder/trace-program.py programa.py --inputs '["135"]' > gravacao.json

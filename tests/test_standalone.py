@@ -38,6 +38,28 @@ class Standalone(unittest.TestCase):
         self.assertIn("Passo 1 de", page)
         self.assertIn("O programa ainda não executou nenhuma linha.", page)
 
+    @unittest.skipUnless(shutil.which("chromium"), "needs chromium")
+    def test_the_variables_can_be_hidden(self):
+        script = """<script>
+            const button = document.querySelector(".viz-toggle"), state = document.querySelector(".viz-state");
+            const seen = [], look = () => seen.push(`${button.textContent}:${getComputedStyle(state).display}`);
+            const next = document.querySelector(".viz-main");
+            look(); button.click(); look(); next.click(); next.click(); look(); button.click(); look();
+            // Drawn again in the step the reader is at, with a size
+            seen.push(document.querySelector(".viz-count").textContent.split(" de")[0], state.offsetHeight > 0,
+                      state.querySelectorAll(".viz-object").length > 0);
+            document.body.append("RESULT " + seen.join("|") + " END");
+        </script>"""
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            shutil.copytree(WEB, Path(folder) / "web")
+            page = Path(folder) / "web/demo.html"
+            page.write_text(page.read_text(encoding="utf-8") + script, encoding="utf-8")
+            shown = subprocess.run(
+                ["chromium", "--headless", "--disable-gpu", f"--user-data-dir={folder}/profile", "--dump-dom", page.as_uri()],
+                capture_output=True, text=True, timeout=60).stdout
+        hide, unhide = "Ocultar variáveis", "Mostrar variáveis"
+        self.assertIn(f"RESULT {hide}:block|{unhide}:none|{unhide}:none|{hide}:block|Passo 3|true|true END", shown)
+
     def test_nothing_refers_to_files_of_the_project(self):
         """Only this folder's names, in the code and in the instructions."""
         outside = re.compile(r"_quarto|\.qmd|_generated|\bvideos?/|\bexamples/|\bfilters/|\bincludes/|\bscripts/|--bs-|class=\"bi ")

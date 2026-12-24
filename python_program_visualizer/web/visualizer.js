@@ -134,7 +134,8 @@
       });
 
       const output = make("div", "viz-output");
-      output.append(make("div", "viz-label", "Saída do programa"));
+      this.heading = make("div", "viz-label", "Saída do programa");
+      output.append(this.heading);
       this.screen = make("pre", "viz-screen");
       output.append(this.screen);
       // What the program shows in windows or saves in files.
@@ -147,7 +148,10 @@
         figure.append(make("figcaption", "viz-label", name ? `Arquivo ${name}` : "Janela do programa"), image);
         return figure;
       });
-      if (this.pictures.length) output.append(this.gallery);
+      if (this.pictures.length) {
+        output.append(this.gallery);
+        root.classList.add("viz-draws");
+      }
 
       this.caption = make("div", "viz-caption");
       this.caption.setAttribute("aria-live", "polite");
@@ -179,7 +183,13 @@
       this.full = button("arrows-fullscreen", "Tela cheia", () => this.toggleFull());
 
       const controls = make("div", "viz-controls");
-      controls.append(this.caption, this.count, bar);
+      // Without the variables there is room for what the program draws.
+      this.toggle = make("button", "viz-toggle", "Ocultar variáveis");
+      this.toggle.type = "button";
+      this.toggle.addEventListener("click", () => this.toggleState());
+      const status = make("div", "viz-status");
+      status.append(this.count, this.toggle);
+      controls.append(this.caption, status, bar);
       const program = make("div", "viz-program");
       program.append(this.code, output);
       root.append(program, this.state, controls);
@@ -219,6 +229,14 @@
       this.tallest = 0;
       this.draw(false);
       this.root.focus({ preventScroll: true });
+    }
+
+    // The choice stays from step to step.
+    toggleState() {
+      this.stateless = this.root.classList.toggle("viz-stateless");
+      this.toggle.textContent = this.stateless ? "Mostrar variáveis" : "Ocultar variáveis";
+      this.tallest = 0;
+      this.draw(false);
     }
 
     resized() {
@@ -262,6 +280,7 @@
       this.slider.setAttribute("aria-valuetext", this.count.textContent);
       this.first.disabled = this.previous.disabled = this.position === 0;
       this.last.disabled = this.next.disabled = this.position === steps.length - 1;
+      if (this.stateless) return;       // hidden, it has no size to be drawn with
       this.root.classList.toggle("viz-moving", forward);
       // Rows are made again at each step: the focus goes to the new one.
       const focused = this.state.contains(document.activeElement) && document.activeElement.dataset.pick;
@@ -347,7 +366,7 @@
         this.gallery.replaceChildren(...shown);
       }
       // A program that only draws has no text to show.
-      this.screen.hidden = shown.length > 0 && !output;
+      this.screen.hidden = this.heading.hidden = shown.length > 0 && !output;
     }
 
     // --- State: frames, objects and arrows
