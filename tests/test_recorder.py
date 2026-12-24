@@ -1,4 +1,4 @@
-"""Tests for the program recorder. Run in visualizer/: python3 -m unittest discover tests
+"""Tests for the program recorder. Run in the root folder: python3 -m unittest discover tests
 
 Each program in tests/syntax/ covers a group of constructs; together they use
 every node of Python's grammar.
@@ -16,8 +16,9 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+PACKAGE = ROOT / "python_program_visualizer"
 PROGRAMS = sorted((ROOT / "tests" / "syntax").glob("*.py"))
-spec = importlib.util.spec_from_file_location("trace_program", ROOT / "recorder" / "trace-program.py")
+spec = importlib.util.spec_from_file_location("trace_program", PACKAGE / "recorder" / "trace-program.py")
 tracer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tracer)
 
@@ -275,7 +276,7 @@ class Behavior(unittest.TestCase):
     def test_saved_pictures_appear_in_their_step(self):
         import os
         import tempfile
-        sys.path.insert(0, str(ROOT / "recorder"))
+        sys.path.insert(0, str(PACKAGE / "recorder"))
         from program_pictures import Pictures
         source = ("a = 1\ndef save(data):\n    with open('b.png', 'wb') as file:\n        file.write(data)\n"
                   "save(b'one')\nsave(b'two')\nimport os\nos.remove('b.png')\n")
@@ -322,7 +323,7 @@ class PythonOwnTests(unittest.TestCase):
                 self.skipTest("this Python does not include its own tests")
             # These tests create files in the current folder.
             with self.subTest(module=name), tempfile.TemporaryDirectory() as empty:
-                run = subprocess.run([sys.executable, "-c", RUN_INSTRUMENTED, str(ROOT), str(path), name],
+                run = subprocess.run([sys.executable, "-c", RUN_INSTRUMENTED, str(PACKAGE), str(path), name],
                                      capture_output=True, text=True, timeout=60, cwd=empty)
                 self.assertEqual(run.returncode, 0, run.stderr[-3000:])
 

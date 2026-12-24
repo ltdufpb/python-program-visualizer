@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "python-program-visualizer"
+description = "Records a Python program and shows it step by step in the browser, with explanations in Portuguese"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Alan Moraes" }]
+requires-python = ">=3.13"
+dynamic = ["version"]
+
+[tool.setuptools]
+packages = [
+    "python_program_visualizer",
+    "python_program_visualizer.recorder",
+    "python_program_visualizer.recorder.program_pictures",
+    "python_program_visualizer.recorder.sandbox",
+    "python_program_visualizer.web",
+]
+
+[tool.setuptools.package-data]
+"python_program_visualizer.recorder" = ["*.py"]
+"python_program_visualizer.recorder.sandbox" = ["Containerfile"]
+"python_program_visualizer.web" = ["*.js", "*.css", "*.html", "*.py"]
+
+[tool.setuptools.dynamic]
+version = { attr = "python_program_visualizer.__version__" }
