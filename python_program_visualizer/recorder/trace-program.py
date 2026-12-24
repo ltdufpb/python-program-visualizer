@@ -1,7 +1,8 @@
 """Run a Python program and record every step, for the visualizer.
 
 Usage: python3 trace-program.py program.py [--inputs JSON] [--max-steps N]
-                                [--detail expressions]
+                                [--detail expressions] [--files FOLDER]
+                                [--every-picture N]
 
 Prints the recording as JSON. The program is executed by Python itself, so its
 behavior is always the real one. Two mechanisms observe it:
@@ -22,6 +23,7 @@ import argparse
 import ast
 import base64
 import builtins
+import contextlib
 import functools
 import gc
 import inspect
@@ -32,6 +34,7 @@ import random
 import opcode
 import os
 import re
+import shutil
 import sys
 import tempfile
 import types
@@ -1837,6 +1840,10 @@ def record(path, inputs=(), max_steps=300, detail=False, pictures=None):
         recorder.active = False
         sys.stdout, builtins.input, sys.modules["__main__"], sys.argv = saved
         sys.path.pop(0)
+    if recorder.pictures and recorder.pictures.every is not None and recorder.steps:
+        with contextlib.suppress(Exception):    # the window may be gone
+            if seen := recorder.pictures.now(last=True):
+                recorder.steps[-1]["pictures"] = seen
     result = {"format": FORMAT, "program": Path(path).name, "source": source.rstrip("\n") + "\n", "steps": recorder.steps,
               "objects": recorder.objects, "output": "".join(recorder.output), "typed": recorder.typed}
     if recorder.pictures and recorder.pictures.kept:
@@ -1865,6 +1872,9 @@ def main():
     parser.add_argument("--max-steps", type=int, default=300)
     parser.add_argument("--detail", choices=["expressions"])
     parser.add_argument("--random-seed", type=int, help="always draw the same random numbers")
+    parser.add_argument("--files", help="folder with files the program can open; it gets a copy of them")
+    parser.add_argument("--every-picture", type=int, metavar="N",
+                        help="after N pictures, see drawings at intervals and not at every step")
     options = parser.parse_args()
     if options.random_seed is not None:
         random.seed(options.random_seed)
@@ -1872,9 +1882,11 @@ def main():
     program = Path(options.program).resolve()
     # What the program saves goes to a folder of its own.
     folder = tempfile.mkdtemp()
+    if options.files:
+        shutil.copytree(options.files, folder, dirs_exist_ok=True)
     os.chdir(folder)
     result = record(program, json.loads(options.inputs), options.max_steps, bool(options.detail),
-                    lambda nodes: Pictures(folder, nodes))
+                    lambda nodes: Pictures(folder, nodes, options.every_picture))
     print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
     sys.stdout.flush()
     # Leave at once: a program may have left threads or loops behind.

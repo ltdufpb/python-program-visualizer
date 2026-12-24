@@ -8,6 +8,7 @@ import ast
 import contextlib
 import importlib.util
 import io
+import json
 import re
 import subprocess
 import sys
@@ -292,6 +293,21 @@ class Behavior(unittest.TestCase):
         self.assertEqual([item for index, item in enumerate(seen) if index == 0 or item != seen[index - 1]],
                          [None, [0], [1], None])
         self.assertEqual(sum("O programa salvou o arquivo `b.png`." in step["say"] for step in recording["steps"]), 2)
+
+    def test_the_program_finds_the_files_it_received(self):
+        with tempfile.TemporaryDirectory() as folder:
+            files = Path(folder) / "files"
+            files.mkdir()
+            (files / "data.txt").write_text("7", encoding="utf-8")
+            (files / "photo.png").write_bytes(b"received")
+            program = Path(folder) / "program.py"
+            program.write_text("print(open('data.txt').read())\nopen('data.txt', 'w').close()\n", encoding="utf-8")
+            run = subprocess.run([sys.executable, str(PACKAGE / "recorder/trace-program.py"), str(program), "--files", str(files)],
+                                 capture_output=True, text=True, check=True)
+            recording = json.loads(run.stdout)
+            self.assertEqual(recording["output"], "7\n")
+            self.assertNotIn("pictures", recording)     # the photo was received, not made
+            self.assertEqual((files / "data.txt").read_text(encoding="utf-8"), "7")     # it is a copy
 
     def test_names_remain_visible_during_a_comprehension(self):
         for source in ("a = 1\nb = [n + a for n in [5]]\n",

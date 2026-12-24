@@ -3,14 +3,26 @@
 Executa um programa Python, grava cada passo e mostra a gravação no navegador: a
 linha executada, as variáveis, os objetos, a saída e uma explicação em português.
 
-Esta pasta não depende do resto do projeto. Por isso, pode ser copiada para outro
-projeto ou virar um repositório próprio.
+Nasceu no livro [Introdução à Programação com
+Python](https://github.com/tecnologiasdigitaisufpb/introducao-programacao-python) e
+também é usado no [PyPAM](https://github.com/ltdufpb/pypam), o editor em que os alunos
+programam. Não depende de nenhum dos dois.
 
 | Pasta | Conteúdo |
 |---|---|
-| `recorder/` | `trace-program.py` grava; `sandbox/` executa em container; `program_pictures/` captura janelas e imagens |
-| `web/` | `visualizer.js` e `visualizer.css` desenham; `demo.html` é uma demonstração, aberta direto no navegador |
-| `tests/` | `python3 -m unittest discover tests`, nesta pasta |
+| `python_program_visualizer/recorder/` | `trace-program.py` grava; `sandbox/` executa em container; `program_pictures/` captura janelas e imagens |
+| `python_program_visualizer/web/` | `visualizer.js` e `visualizer.css` desenham; `demo.html` é uma demonstração, aberta direto no navegador |
+| `tests/` | `python3 -m unittest discover tests` |
+
+Os caminhos citados abaixo, como `recorder/`, ficam em `python_program_visualizer/`.
+
+## Instalar
+
+    pip install -e ../python-program-visualizer
+
+O pacote não tem dependências. Em Python, `python_program_visualizer.RECORDER` é o
+caminho do gravador, e `python_program_visualizer.WEB`, o da pasta com os arquivos do
+navegador.
 
 ## O que o leitor vê
 
@@ -49,6 +61,8 @@ programa produz:
 | `--max-steps` | limite de passos; o padrão é 300 |
 | `--detail expressions` | grava também os resultados intermediários |
 | `--random-seed` | fixa os números sorteados pelo módulo `random` |
+| `--files` | pasta com arquivos que o programa pode abrir; ele recebe uma cópia |
+| `--every-picture N` | depois de N imagens, captura os desenhos do `turtle` a cada 0,2 s, e não a cada passo |
 
 Requer o Python 3.13, sem outras bibliotecas. A ordem em que
 conjuntos de textos aparecem é fixada pela variável de ambiente `PYTHONHASHSEED`.
@@ -110,25 +124,16 @@ as imagens em arquivos ou use `data:image/<type>;base64,<data>`.
 
 ## Uso em outro projeto
 
-Copie `recorder/trace-program.py`, `recorder/program_pictures/`, `web/visualizer.js`,
-`web/visualizer.css` e `LICENSE`, e anote o número de `VERSION`. Não altere a cópia:
-faça a mudança aqui, aumente a versão e copie de novo.
+Instale o pacote e fixe a versão. O número da versão está em
+`python_program_visualizer/__init__.py`. Não copie nem altere os arquivos no outro
+projeto: faça a mudança aqui e aumente a versão.
 
-**No PyPAM**, o editor que os alunos usam, a integração ainda não foi feita. O caminho
-previsto é:
+**No livro**, que ainda usa a própria pasta `visualizer/`, a mudança será trocar os
+caminhos `visualizer/recorder` e `visualizer/web` pelos do pacote. Os nomes dos
+arquivos, as opções e o formato da gravação são os mesmos.
 
-1. O programa é executado como hoje, e o PyPAM guarda as linhas que o aluno digitou.
-   Hoje elas chegam tecla a tecla pelo terminal e precisam ser reunidas, com as
-   correções feitas com Backspace.
-2. Se o aluno pedir o passo a passo, um segundo container executa o gravador com as
-   mesmas entradas, sob os mesmos limites.
-3. A página mostra a gravação com `ProgramVisualizer.show`.
+**Programas de alunos** pedem alguns cuidados:
 
-O que considerar:
-
-- **Limites.** Com 48 MB de memória, 20% de um núcleo e 15 processos, como no PyPAM,
-  300 passos de um laço que aumenta uma lista levaram 1,5 s e produziram 190 KB. A
-  medida usou a imagem `slim` do Python 3.13; o PyPAM usa a `alpine`.
 - **Laço infinito.** A gravação para no limite de passos e continua útil: mostra ao
   aluno por que o laço não termina. O campo `limit` indica o caso.
 - **Duas execuções podem diferir.** Números sorteados, data e ordem de conjuntos mudam.
@@ -136,13 +141,12 @@ O que considerar:
 - **Gravação não confiável.** Ela é produzida no mesmo processo do código do aluno, que
   pode adulterar o resultado. Limite o tamanho, confira se é um JSON e envie só ao
   próprio aluno. O simulador insere os textos sem interpretar HTML.
-- **Bloqueios do PyPAM.** A verificação de `check_code_safety` vale para o código do
-  aluno, antes da gravação, e não para o gravador.
 
-## Extrair para um repositório próprio
+## Licença e créditos
 
-    git subtree split --prefix=visualizer -b visualizer
+Licença MIT, em `LICENSE`. Criado por Alan Moraes.
 
-O ramo criado tem só esta pasta, com o histórico desde que ela existe com esta
-organização. O teste `tests/test_standalone.py` garante que nada aqui depende do resto
-do projeto.
+- Os ícones são do [Bootstrap Icons](https://github.com/twbs/icons) (MIT).
+- A ideia de observar o programa com chamadas inseridas na árvore sintática vem do
+  [birdseye](https://github.com/alexmojaki/birdseye), de Alex Hall (MIT). O código não
+  foi copiado.

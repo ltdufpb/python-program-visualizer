@@ -22,6 +22,6 @@ SOFTWARE.
 
 ---
 
-The icons in web/visualizer.js come from Bootstrap Icons 1.13.1
+The icons in python_program_visualizer/web/visualizer.js come from Bootstrap Icons 1.13.1
 (https://github.com/twbs/icons), under the same license (MIT):
 Copyright (c) 2019-2024 The Bootstrap Authors

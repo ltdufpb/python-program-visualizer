@@ -18,11 +18,13 @@ import hashlib
 import io
 import os
 import subprocess
+import time
 from pathlib import Path
 
 TYPES = {".png": "png", ".jpg": "jpg", ".jpeg": "jpg", ".gif": "gif", ".svg": "svg", ".webp": "webp"}
 MOST = 4_000_000            # bytes in one picture
 SCREEN = "960x640x24"
+INTERVAL = 0.2              # seconds between pictures of a long drawing
 
 current = None              # the collection in use, for the libraries to call
 
@@ -34,7 +36,8 @@ def mainloop(n=0):
 
 
 class Pictures:
-    def __init__(self, folder, nodes):
+    def __init__(self, folder, nodes, every=None):
+        """The first `every` pictures follow every change; then a drawing is seen at intervals."""
         global current
         current = self
         self.folder = Path(folder)
@@ -45,6 +48,9 @@ class Pictures:
         self.seen = {}          # saved file -> size and time, to notice changes
         self.told = []          # news for the next caption
         self.turtle = None
+        self.every, self.grabbed = every, 0
+        for path in self.images():      # files that the program received, not made
+            self.seen[path] = self.state(path)
         used = {name.split(".")[0] for node in ast.walk(nodes) if isinstance(node, (ast.Import, ast.ImportFrom))
                 for name in ([node.module or ""] if isinstance(node, ast.ImportFrom) else [item.name for item in node.names])}
         # Prepared before the program runs, so any way of importing works.
@@ -68,18 +74,24 @@ class Pictures:
             self.window = [self.keep(data, "png") for data in images]
             self.told.append("O programa abriu uma janela." if len(images) == 1 else f"O programa abriu {len(images)} janelas.")
 
-    def collect(self):
-        for path in sorted(self.folder.rglob("*")):
-            kind = TYPES.get(path.suffix.lower())
-            if not kind or not path.is_file():
-                continue
-            state = path.stat().st_size, path.stat().st_mtime_ns
+    def images(self):
+        return [path for path in sorted(self.folder.rglob("*")) if path.suffix.lower() in TYPES and path.is_file()]
+
+    @staticmethod
+    def state(path):
+        return path.stat().st_size, path.stat().st_mtime_ns
+
+    def collect(self, last=False):
+        for path in self.images():
+            kind, state = TYPES[path.suffix.lower()], self.state(path)
             if state[0] and self.seen.get(path) != state:
                 self.seen[path] = state
                 name = str(path.relative_to(self.folder))
                 self.files[name] = self.keep(path.read_bytes(), kind, name)
                 self.told.append(f"O programa salvou o arquivo `{name}`.")
-        if self.turtle is not None and self.turtle.Turtle._screen is not None:
+        due = last or self.every is None or len(self.kept) < self.every or time.monotonic() - self.grabbed >= INTERVAL
+        if due and self.turtle is not None and self.turtle.Turtle._screen is not None:
+            self.grabbed = time.monotonic()
             self.window = [self.keep(self.grab(self.turtle.Turtle._screen.getcanvas()), "png")]
 
     def news(self):
@@ -88,9 +100,9 @@ class Pictures:
         told, self.told = self.told, []
         return told
 
-    def now(self):
+    def now(self, last=False):
         """Indexes of the pictures that can be seen at this moment."""
-        self.collect()
+        self.collect(last)
         return [*self.window, *(index for name, index in self.files.items() if (self.folder / name).exists())]
 
     # --- Libraries
